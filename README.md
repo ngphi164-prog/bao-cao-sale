@@ -10,3 +10,4 @@ App riêng cho người quản lý kinh doanh: số bán mỗi ngày, top 3 mặ
 - `tinhso.js`: đọc file Excel của Misa và tính số
 - `app.js`: năm trang và kết nối kho dữ liệu
 - `hop.js`: các hộp nhập liệu, nạp file, soạn báo cáo
+- `nap.js`: đọc file Excel từ dòng lệnh bằng cùng bộ tính số, xuất ra các mục cần ghi vào kho
