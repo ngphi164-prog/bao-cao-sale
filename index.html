@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Báo cáo sale</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f6f2"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Báo cáo sale">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--ink:#1d2a22;--mut:#5d6b62;--line:#d9e0da;--bg:#f3f6f2;--card:#fff;--go:#1c6b43;--go2:#e3f0e7;--warn:#9a4a12;--warn2:#fbeee2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Roboto,sans-serif;padding-bottom:88px}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:22px;line-height:1.25;margin:4px 0 2px}h2{font-size:16px;margin:0 0 8px}
+.mut{color:var(--mut);font-size:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+label{display:block;font-weight:600;margin:16px 0 6px}
+textarea{width:100%;font:inherit;color:inherit;border:1px solid #aab8ae;border-radius:10px;padding:12px;background:#fff;resize:none;min-height:116px;overflow:hidden}
+textarea.sm{min-height:52px}
+textarea:focus,button:focus-visible{outline:3px solid #8cc4a3;outline-offset:1px}
+button{font:inherit;border:1px solid #aab8ae;background:#fff;color:var(--ink);border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer}
+button.main{background:var(--go);border-color:var(--go);color:#fff;font-weight:600;width:100%;min-height:52px;margin-top:16px}
+button[disabled]{opacity:.5}button[aria-pressed=true]{background:var(--go2);border-color:var(--go);color:var(--go);font-weight:600}
+.item{padding:10px 0;border-top:1px solid var(--line)}.item:first-of-type{border-top:0;padding-top:0}
+.row{display:flex;gap:8px;margin-top:8px}.row button{flex:1;font-size:15px}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0 10px}.lab{font-size:14px;font-weight:600;color:var(--mut)}
+.ok{background:var(--go2);border-color:#b4d6c1}.warn{background:var(--warn2);border-color:#ecc9a9;color:var(--warn)}
+.say{border-left:3px solid var(--go);padding-left:10px;margin-top:8px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.day{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}.day b{font-size:18px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;font-size:15px}
+#msg{position:fixed;left:16px;right:16px;bottom:84px;max-width:528px;margin:auto;background:#1d2a22;color:#fff;border-radius:10px;padding:12px 14px}
+[hidden]{display:none!important}
+</style></head><body>
+<main id="app"><p class="mut">Đang mở…</p></main><nav id="nav" hidden></nav><div id="msg" role="status" hidden></div>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbx_xRyjYPm-RWjxGHIS_GaQyPqJTsNJR5XyC_CuqRcgCqQnNBKB1uXEexlNMGhtnLjpww/exec';
+const box = { get(k) { try { return localStorage.getItem(k) || '' } catch (e) { return '' } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) {} } };
+// Mã riêng nằm trong link, và được nhớ lại để icon mở thẳng vào app.
+const KEY = new URLSearchParams(location.search).get('k') || box.get('k');
+if (KEY) box.set('k', KEY);
+const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+// iPhone không dùng chung bộ nhớ giữa Safari và icon, nên icon phải giữ cả link có mã: không khai báo manifest ở đó.
+if (!iOS) document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: 'manifest.json' }));
+let installer = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; if (S) draw(); });
+addEventListener('appinstalled', () => { box.set('hint', '1'); if (S) draw(); });
+let S, tab, day, lang = 'vi', busy = false;
+let D = { done: '', plan: '' };
+const $ = q => document.querySelector(q), app = $('#app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const lines = s => String(s).split('\n').map(x => x.replace(/^\s*[-•*+]\s*/, '').trim()).filter(Boolean);
+const dm = d => d.slice(8) + '/' + d.slice(5, 7);
+const store = { k: 'bc:' + KEY.slice(0, 8),
+  get() { try { return JSON.parse(localStorage.getItem(this.k)) } catch (e) { return null } },
+  set(v) { try { v ? localStorage.setItem(this.k, JSON.stringify(v)) : localStorage.removeItem(this.k) } catch (e) {} } };
+const en = () => S && S.role === 'boss';
+const T = (vi, e) => en() ? e : vi;
+
+let timer;
+function say(t) { const m = $('#msg'); m.textContent = t; m.hidden = false; clearTimeout(timer); timer = setTimeout(() => m.hidden = true, 5000); }
+function call(fn, args, then) {
+  if (busy) return; busy = true; document.querySelectorAll('button').forEach(b => b.disabled = true);
+  const end = () => { busy = false; document.querySelectorAll('button').forEach(b => b.disabled = false); };
+  post(fn, [KEY, ...args]).then(x => {
+    end();
+    if (x.error) return fail(x.error);
+    S = x.result; then && then(); draw();
+  }, () => { end(); fail(''); });
+}
+async function post(fn, args) {
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ fn, args }), signal: AbortSignal.timeout(40000) });
+  return r.json();
+}
+function fail(m) {
+  if (/NOLINK/.test(m)) return noLink();
+  if (!S) { app.innerHTML = '<h1>Chưa mở được</h1><p>Kiểm tra mạng rồi thử lại.</p><button class="main" onclick="start()">Thử lại</button>'; return; }
+  say(m || T('Chưa gửi được. Kiểm tra mạng rồi thử lại.', 'Not saved. Check your connection and try again.'));
+}
+function hint() {
+  if (standalone || box.get('hint')) return '';
+  const inApp = /Zalo|FBAN|FBAV|Instagram|KAKAOTALK|Line\//i.test(navigator.userAgent);
+  const how = inApp ? T('Bấm dấu ba chấm ở góc màn hình, chọn mở bằng trình duyệt (Safari hoặc Chrome), rồi làm theo hướng dẫn ở đó.', 'Open this page in Safari or Chrome from the menu in the corner, then follow the steps there.')
+    : iOS ? T('Bấm nút Chia sẻ (hình vuông có mũi tên lên), chọn "Thêm vào MH chính", rồi bấm Thêm.', 'Tap Share (square with an arrow), choose "Add to Home Screen", then tap Add.')
+    : installer ? '' : T('Bấm dấu ba chấm của Chrome, chọn "Thêm vào màn hình chính" hoặc "Cài đặt ứng dụng".', 'Tap the Chrome menu, then "Add to Home screen" or "Install app".');
+  return `<div class="card"><h2>${T('Đưa icon ra màn hình điện thoại', 'Put the icon on your phone')}</h2>${how}
+  <div class="row">${installer && !inApp ? `<button data-install>${T('Cài app', 'Install app')}</button>` : ''}<button data-later>${T('Ẩn hướng dẫn', 'Hide this')}</button></div></div>`;
+}
+function noLink() { $('#nav').hidden = true; app.innerHTML = '<h1>Link chưa đúng</h1><p>Hãy mở link riêng mà Phi đã gửi cho bạn. Nếu link cũ không còn dùng được, xin Phi link mới.</p>'; }
+function start() {
+  if (!KEY) return noLink();
+  call('getState', [], () => {
+    tab = S.role === 'boss' ? 'team' : 'write'; day = S.today;
+    if (S.sent) D = { done: S.sent.done, plan: S.sent.plan };
+    const d = store.get(); if (d && d.day === S.today) D = { done: d.done, plan: d.plan };
+  });
+}
+function draw() {
+  document.documentElement.lang = en() ? 'en' : 'vi';
+  const tabs = S.role === 'boss' ? [] : [['write', 'Viết'], ['mine', 'Của tôi']].concat(S.role === 'admin' ? [['team', 'Cả đội'], ['links', 'Link']] : []);
+  $('#nav').hidden = !tabs.length;
+  $('#nav').innerHTML = tabs.map(t => `<button data-tab="${t[0]}" aria-pressed="${t[0] === tab}">${t[1]}</button>`).join('');
+  app.innerHTML = (tab === 'write' || en() ? hint() : '') + { write, mine, team, links }[tab]();
+  document.querySelectorAll('textarea').forEach(grow);
+}
+function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }
+
+function write() {
+  const s = S.sent, prev = S.prev ? lines(S.prev.plan) : [];
+  const has = (k, x) => lines(D[k]).includes(x);
+  const changed = !s || D.done.trim() !== s.done.trim() || D.plan.trim() !== s.plan.trim();
+  let h = `<h1>Chào ${esc(S.name)}</h1><p class="mut" style="margin:0">Báo cáo ngày ${dm(S.today)}</p>`;
+  if (s) h += `<div class="card ok"><b>Đã gửi lúc ${s.time}</b><br>${s.locked ? 'Sếp đã ghi ý kiến nên không sửa được nữa. Xem ở mục Của tôi.' : 'Muốn sửa thì sửa bên dưới rồi gửi lại.'}</div>`;
+  if (s && s.locked) return h + `<div class="card"><div class="lab">Hôm nay đã làm</div><div class="pre">${esc(s.done)}</div><div class="lab">Kế hoạch ngày mai</div><div class="pre">${esc(s.plan)}</div></div>`;
+  if (prev.length) h += `<div class="card"><h2>Kế hoạch bạn ghi ngày ${dm(S.prev.day)}</h2>` + prev.map((x, i) =>
+    `<div class="item">${esc(x)}<div class="row"><button data-add="done" data-i="${i}" aria-pressed="${has('done', x)}">Đã xong</button><button data-add="plan" data-i="${i}" aria-pressed="${has('plan', x)}">Mai làm tiếp</button></div></div>`).join('') + '</div>';
+  return h + `<label for="done">Hôm nay bạn đã làm được những gì?</label>
+  <textarea id="done" maxlength="4000" placeholder="Mỗi việc một dòng, ghi rõ kênh và sản phẩm">${esc(D.done)}</textarea>
+  <label for="plan">Kế hoạch ngày mai của bạn là gì?</label>
+  <textarea id="plan" maxlength="4000" placeholder="Mỗi việc một dòng. Nghỉ thì ghi OFF">${esc(D.plan)}</textarea>
+  <button class="main" data-send ${changed ? '' : 'hidden'}>${s ? 'Gửi lại bản đã sửa' : 'Gửi báo cáo'}</button>`;
+}
+function mine() {
+  return '<h1>Báo cáo của tôi</h1>' + (S.mine.length ? S.mine.map(r => `<div class="card"><h2>Ngày ${dm(r.day)}</h2>
+   <div class="lab">Đã làm</div><div class="pre">${esc(r.done)}</div><div class="lab">Kế hoạch hôm sau</div><div class="pre">${esc(r.plan)}</div>
+   ${r.comment ? `<div class="say"><div class="lab">Ý kiến sếp</div><div class="pre">${esc(r.commentVi || r.comment)}</div></div>` : ''}</div>`).join('')
+   : '<p>Chưa có báo cáo nào.</p>');
+}
+function team() {
+  const e = en() || lang === 'en', L = (v, x) => e ? x : v;
+  const rs = S.reports.filter(r => r.day === day), sent = rs.map(r => r.name), miss = S.people.filter(p => !sent.includes(p));
+  const wait = L('Đang dịch…', 'Translating… reload in a few seconds.');
+  let h = `<h1>${T('Báo cáo cả đội', 'Daily sales report')}</h1>
+  <div class="day"><button data-day="-1" aria-label="${T('Ngày trước', 'Previous day')}">‹</button><b>${dm(day)}${day === S.today ? T(' (hôm nay)', ' (today)') : ''}</b><button data-day="1" aria-label="${T('Ngày sau', 'Next day')}" ${day >= S.today ? 'style="visibility:hidden"' : ''}>›</button></div>
+  <div class="row"><button data-reload>${T('Tải lại', 'Reload')}</button>${en() ? '' : `<button data-lang>${e ? 'Xem tiếng Việt' : 'Xem tiếng Anh'}</button>`}</div>`;
+  h += miss.length ? `<div class="card warn"><b>${T('Chưa gửi', 'Not sent yet')} (${miss.length}/${S.people.length})</b><br>${miss.map(esc).join(', ')}</div>`
+    : `<div class="card ok"><b>${T('Mọi người đã gửi đủ', 'Everyone has reported')}</b></div>`;
+  return h + rs.map(r => `<div class="card"><div class="head"><h2>${esc(r.name)}</h2><span class="mut">${r.time}</span></div>
+   <div class="lab">${L('Đã làm', 'Done today')}</div><div class="pre">${esc(e ? r.doneEn || wait : r.done)}</div>
+   <div class="lab">${L('Kế hoạch hôm sau', 'Plan for tomorrow')}</div><div class="pre">${esc(e ? r.planEn || wait : r.plan)}</div>
+   ${r.prevEn ? `<div class="lab">${L('Kế hoạch lần trước (tự đối chiếu)', 'Previous plan (auto-checked)')}</div><div class="pre">${esc(r.prevEn)}</div>` : ''}
+   ${en() ? `<label class="lab" for="c${r.row}">Your comment</label><textarea class="sm" id="c${r.row}" maxlength="2000">${esc(r.comment)}</textarea><div class="row"><button data-comment="${esc(r.id)}" data-row="${r.row}">Save comment</button></div>`
+     : r.comment ? `<div class="say"><div class="lab">Ý kiến sếp</div><div class="pre">${esc(e ? r.comment : r.commentVi || r.comment)}</div></div>` : ''}</div>`).join('');
+}
+function links() {
+  return `<h1>Link riêng từng người</h1><p>App nhận ra người gửi qua link, nên hãy gửi đúng link cho đúng người. Ai có link đều gửi được báo cáo dưới tên đó.</p>
+  ${S.left < 100 ? `<div class="card warn">Bảng báo cáo chỉ còn chỗ cho ${S.left} báo cáo.</div>` : ''}` +
+  S.links.map((l, i) => `<div class="card"><b>${esc(l.name === 'Boss' ? 'Sếp (bản tiếng Anh)' : l.name)}</b><div class="row"><button data-copy="${i}">Sao chép link</button>${l.name === S.name ? '' : `<button data-new="${i}">Đổi link mới</button>`}</div></div>`).join('');
+}
+function copy(t) {
+  const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
+  let ok = false; try { ok = document.execCommand('copy') } catch (e) {} a.remove();
+  if (ok) return say('Đã sao chép link');
+  navigator.clipboard ? navigator.clipboard.writeText(t).then(() => say('Đã sao chép link'), () => say(t)) : say(t);
+}
+const keep = () => store.set({ day: S.today, done: D.done, plan: D.plan });
+document.addEventListener('input', e => {
+  if (e.target.tagName !== 'TEXTAREA') return; grow(e.target);
+  if (e.target.id === 'done' || e.target.id === 'plan') { D[e.target.id] = e.target.value; keep(); $('[data-send]').hidden = false; }
+});
+let armed = null;
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || busy) return; const d = b.dataset;
+  if (d.tab) { tab = d.tab; draw(); scrollTo(0, 0); if (tab !== 'write') call('getState', []); }
+  else if (d.add) {
+    const x = lines(S.prev.plan)[d.i], other = d.add === 'done' ? 'plan' : 'done', on = lines(D[d.add]).includes(x);
+    const drop = k => D[k] = D[k].split('\n').filter(l => lines(l)[0] !== x).join('\n');
+    if (on) drop(d.add); else { drop(other); D[d.add] = (D[d.add].trim() ? D[d.add].replace(/\s+$/, '') + '\n' : '') + x; }
+    keep(); draw();
+  }
+  else if ('send' in d) {
+    if (!D.done.trim() || !D.plan.trim()) { $(D.done.trim() ? '#plan' : '#done').focus(); return say('Cần điền cả hai ô trước khi gửi.'); }
+    b.textContent = 'Đang gửi…';
+    call('saveReport', [D.done, D.plan], () => { store.set(null); D = { done: S.sent.done, plan: S.sent.plan }; say('Đã gửi báo cáo'); scrollTo(0, 0); });
+    setTimeout(function f() { if (busy) return setTimeout(f, 300); if (b.isConnected) b.textContent = S.sent ? 'Gửi lại bản đã sửa' : 'Gửi báo cáo'; }, 300);
+  }
+  else if (d.day) { const x = new Date(day + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + +d.day); day = x.toISOString().slice(0, 10); draw(); }
+  else if ('later' in d) { box.set('hint', '1'); draw(); }
+  else if ('install' in d) { installer.prompt(); installer = null; draw(); }
+  else if ('reload' in d) call('getState', []);
+  else if ('lang' in d) { lang = lang === 'vi' ? 'en' : 'vi'; draw(); }
+  else if (d.comment) call('saveComment', [d.comment, $('#c' + d.row).value], () => say('Comment saved'));
+  else if (d.copy) copy(S.links[d.copy].url);
+  else if (d.new) {
+    if (armed !== d.new) { armed = d.new; b.textContent = 'Bấm lần nữa để đổi'; return say('Link cũ sẽ ngừng dùng ngay khi đổi.'); }
+    armed = null; call('newLink', [S.links[d.new].name], () => say('Đã đổi. Hãy sao chép và gửi link mới.'));
+  }
+});
+start();
+</script></body></html>
