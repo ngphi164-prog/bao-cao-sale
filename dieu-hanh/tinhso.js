@@ -1,0 +1,576 @@
+/* Bộ tính số của app Điều hành bán hàng.
+   Không chứa dữ liệu công ty: phân công, chiết khấu, target, mã khách, giá vốn
+   đều nằm trong cấu hình (kho dữ liệu riêng), truyền vào qua tham số cfg.
+   Quy tắc tính theo phan_tich.py của "Nhân viên sale HH". Sửa bên nào thì sửa cả hai. */
+(function (g) {
+'use strict';
+
+/* ---------- 1. Đọc file .xlsx (zip + xml), không dùng thư viện ngoài ---------- */
+
+async function giaiNen(u8) {
+  const s = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+
+async function moZip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  if (u8.length > 4 && u8[0] === 0xD0 && u8[1] === 0xCF)
+    throw new Error('File này là .xls đời cũ hoặc có đặt mật khẩu. Mở bằng Excel, lưu lại thành .xlsx rồi nạp.');
+  let e = -1;
+  for (let i = u8.length - 22; i >= 0 && i > u8.length - 66000; i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('File này không phải Excel .xlsx. Tải lại từ Misa rồi nạp, đừng đổi tên file khác thành .xlsx.');
+  const n = dv.getUint16(e + 10, true), td = new TextDecoder('utf-8'), muc = {};
+  let p = dv.getUint32(e + 16, true);
+  for (let i = 0; i < n; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('File .xlsx bị hỏng.');
+    const nen = dv.getUint16(p + 10, true), co = dv.getUint32(p + 20, true), tenDai = dv.getUint16(p + 28, true),
+      them = dv.getUint16(p + 30, true), ghi = dv.getUint16(p + 32, true), o = dv.getUint32(p + 42, true),
+      ten = td.decode(u8.subarray(p + 46, p + 46 + tenDai)).replace(/\\/g, '/');
+    muc[ten] = { nen, co, o };
+    p += 46 + tenDai + them + ghi;
+  }
+  return {
+    ten: Object.keys(muc),
+    async doc(ten) {
+      const m = muc[ten] || muc[Object.keys(muc).find(k => k.toLowerCase() === ten.toLowerCase())];
+      if (!m) return null;
+      const d = m.o + 30 + dv.getUint16(m.o + 26, true) + dv.getUint16(m.o + 28, true), u = u8.subarray(d, d + m.co);
+      if (m.nen !== 0 && m.nen !== 8) throw new Error('File .xlsx dùng kiểu nén lạ.');
+      return td.decode(m.nen ? await giaiNen(u) : u);
+    }
+  };
+}
+
+const THUC = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const xml = s => s.indexOf('&') < 0 ? s : s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, k) =>
+  k[0] === '#' ? String.fromCodePoint(k[1] === 'x' || k[1] === 'X' ? parseInt(k.slice(2), 16) : +k.slice(1)) : (THUC[k] || m));
+const thuocTinh = (s, k) => { const m = new RegExp('(?:^|\\s)' + k + '\\s*=\\s*("([^"]*)"|\'([^\']*)\')').exec(s); return m ? xml(m[2] ?? m[3]) : null; };
+const chuTrong = s => { // mọi <t> trong một ô, bỏ phần phiên âm <rPh>
+  let r = ''; s = s.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, '');
+  for (const m of s.matchAll(/<(?:\w+:)?t(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?t>)/g)) r += xml(m[1] || '');
+  return r;
+};
+const soCot = r => { let n = 0; for (let i = 0; i < r.length; i++) { const c = r.charCodeAt(i); if (c < 65 || c > 90) break; n = n * 26 + c - 64; } return n - 1; };
+
+/* Trả về [{ten, dong:[[ô,…],…]}]. Ô là số, chữ, true/false hoặc null. Ngày là số thứ tự ngày của Excel. */
+async function docXlsx(buf, chiSheet) {
+  const z = await moZip(buf), wb = await z.doc('xl/workbook.xml');
+  if (!wb) throw new Error('File không có bảng tính nào.');
+  const rel = {}, rx = await z.doc('xl/_rels/workbook.xml.rels') || '';
+  for (const m of rx.matchAll(/<(?:\w+:)?Relationship\b([^>]*)>/g)) rel[thuocTinh(m[1], 'Id')] = thuocTinh(m[1], 'Target');
+  const chung = [], sx = await z.doc('xl/sharedStrings.xml');
+  if (sx) for (const m of sx.matchAll(/<(?:\w+:)?si(?:\s[^>]*)?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?si>)/g)) chung.push(chuTrong(m[1] || ''));
+  const ra = [], he1904 = /date1904\s*=\s*["'](1|true)/.test(wb);
+  for (const m of wb.matchAll(/<(?:\w+:)?sheet\b([^>]*?)\/?>/g)) {
+    const ten = thuocTinh(m[1], 'name'), id = (/\w+:id\s*=\s*["']([^"']+)/.exec(m[1]) || [])[1];
+    if (chiSheet && !chiSheet(ten)) continue;
+    let t = rel[id]; if (!t) continue;
+    t = t[0] === '/' ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
+    const x = await z.doc(t); if (!x) continue;
+    const dong = []; let iR = -1;
+    for (const r of x.matchAll(/<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g)) {
+      const rr = thuocTinh(r[1], 'r'); iR = rr ? +rr - 1 : iR + 1;
+      const o = []; let iC = -1;
+      if (r[2]) for (const c of r[2].matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g)) {
+        const cr = thuocTinh(c[1], 'r'); iC = cr ? soCot(cr) : iC + 1;
+        if (!c[2]) continue;
+        const k = thuocTinh(c[1], 't');
+        if (k === 'inlineStr') { o[iC] = chuTrong(c[2]); continue; }
+        const v = (/<(?:\w+:)?v(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?v>/.exec(c[2]) || [])[1];
+        if (v == null) continue;
+        o[iC] = k === 's' ? chung[+v] : k === 'str' ? xml(v) : k === 'b' ? v === '1' : k === 'e' ? null : k === 'd' ? v : +v;
+      }
+      for (let i = 0; i < o.length; i++) if (o[i] === undefined) o[i] = null;
+      while (dong.length < iR) dong.push([]);
+      dong[iR] = o;
+    }
+    ra.push({ ten, dong, he1904 });
+  }
+  return ra;
+}
+
+/* ---------- 2. Việc nhỏ dùng chung ---------- */
+
+const sach = v => v == null ? '' : String(v).normalize('NFC').trim();
+const so = v => {
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  let s = sach(v).replace(/[\s\u00a0₫đ]/g, ''); if (!s) return 0;
+  if (!isNaN(s) && !/^[+-]?\d{1,3}(\.\d{3})+$/.test(s)) return +s;
+  const am = /^\(.*\)$/.test(s) || s[0] === '-'; s = s.replace(/[()+-]/g, '');
+  const c = s.lastIndexOf('.'), p = s.lastIndexOf(',');
+  if (c >= 0 && p >= 0) s = c > p ? s.replace(/,/g, '') : s.replace(/\./g, '').replace(',', '.');
+  else if (p >= 0) s = /^\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  return isNaN(s) ? 0 : (am ? -s : +s);
+};
+const hai = n => (n < 10 ? '0' : '') + n;
+const iso = (y, m, d) => y + '-' + hai(m) + '-' + hai(d);
+/* Ngày luôn là chữ 'YYYY-MM-DD', tính bằng UTC nên không lệch múi giờ. */
+const ngayCua = (v, he1904) => {
+  if (typeof v === 'number' && v > 20000 && v < 80000) {
+    const d = new Date(Date.UTC(1899, 11, 30) + (Math.floor(v) + (he1904 ? 1462 : 0)) * 864e5);
+    return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  }
+  const s = sach(v); let m;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return iso(+m[1], +m[2], +m[3]);
+  if ((m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/.exec(s))) return iso(+m[3], +m[2], +m[1]);
+  return null;
+};
+const luiNgay = (n, k) => { const d = new Date(n + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
+const cachNgay = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+const thuCua = n => (new Date(n + 'T00:00:00Z').getUTCDay() + 6) % 7; // 0 = thứ Hai … 6 = Chủ nhật
+const dauTuan = n => luiNgay(n, -thuCua(n));
+const chuoiNgay = (a, b) => { const r = []; for (let n = a; n <= b; n = luiNgay(n, 1)) r.push(n); return r; };
+const tron = (x, k) => { const p = 10 ** k; return Math.round((x + Number.EPSILON) * p) / p; };
+
+const NHOM = [['dâu', 'Dâu tây'], ['mẫu đơn', 'Nho mẫu đơn'], ['mix', 'Nho khác'], ['nho', 'Nho khác'], ['việt quất', 'Việt quất'], ['hồng', 'Hồng giòn'],
+  ['lê', 'Lê'], ['nấm', 'Nấm'], ['táo', 'Táo'], ['cherry', 'Cherry'], ['quýt', 'Cam quýt chanh'], ['cam', 'Cam quýt chanh'], ['chanh', 'Cam quýt chanh'], ['sâm', 'Sâm']];
+const nhomCua = h => { const s = h.toLowerCase(); if (s.startsWith('tem ')) return 'Khác'; for (const [k, v] of NHOM) if (s.includes(k)) return v; return 'Khác'; };
+
+/* Trọng lượng ghi trong tên hàng, quy ra kg. "5 gói" không phải 5 g nên phải chặn chữ có dấu phía sau. */
+const nang = h => { const m = /(\d+(?:[.,]\d+)?)\s*(kg|gr?)(?![\p{L}\p{N}_])/iu.exec(h); return m ? parseFloat(m[1].replace(',', '.')) * (m[2].toLowerCase() === 'kg' ? 1 : .001) : null; };
+const gonTen = h => h.replace(/\s+/g, ' ').trim().replaceAll(' Trái', ' trái');
+const MOT_TRAI = /(^|[^\p{L}\p{N}_])1 trái/iu;
+
+const KY = /\d{1,2}(?:\.\d{1,2})?\s*-\s*\d{1,2}\.\d{1,2}\.\d{2}/;
+const BAC = /Hà Nội|Ha Noi|Hanoi|Hưng Yên|Hải Phòng|Bắc Ninh|Quảng Ninh|Hải Dương|Long Biên/iu;
+
+/* ---------- 3. Cấu hình ---------- */
+
+/* cfg = {he:[{ten,sale,kenh,ck,target:{'2026-12':n}}], ma:[[mã,hệ thống]], quydoi:[[tên,đvt,công thức]],
+          gia:{mã:giá}, tach:[…], vung:{…}, nguong:{…}} -> bảng tra nhanh */
+function dungCfg(cfg) {
+  const he = cfg.he || [], C = { ...cfg, he, theo: {}, loi: [], qd: new Map() };
+  for (const h of he) C.theo[h.ten] = h;
+  C.ma = (cfg.ma || []).map(([k, v]) => { const u = sach(k).toUpperCase(); return u.endsWith('*') ? [u.slice(0, -1), true, v] : [u, false, v]; });
+  C.macDinh = cfg.macDinh || 'Khách sỉ';
+  C.tach = (cfg.tach || []).map(t => ({ ...t, rx: t.re ? new RegExp(t.re, 'iu') : null }));
+  const v = cfg.vung || {};
+  C.v = { hau: v.hau ? new RegExp(v.hau) : null, tru: v.tru || null, trung: v.trung || null };
+  const gia = {}; for (const k in cfg.gia || {}) if (typeof cfg.gia[k] === 'number') gia[sach(k)] = cfg.gia[k];
+  C.gia = gia;
+  for (const [ten, dvt, ct] of cfg.quydoi || []) {
+    let t = 0;
+    for (const p of String(ct).split('+')) {
+      const i = p.indexOf('*'), k = sach(i < 0 ? p : p.slice(0, i)), n = i < 0 ? 1 : parseFloat(p.slice(i + 1)) || 1;
+      if (!(k in gia)) { C.loi.push(k); t = null; break; }
+      t += gia[k] * n;
+    }
+    if (t) C.qd.set(sach(ten).toLowerCase() + '|' + sach(dvt).toLowerCase(), t);
+  }
+  C.kenh = h => (C.theo[h] || {}).kenh || 'Trực tiếp';
+  C.sale = h => (C.theo[h] || {}).sale || 'Chưa phân công';
+  C.kyGui = h => C.kenh(h) === 'Ký gửi';
+  C.target = (h, thang) => ((C.theo[h] || {}).target || {})[thang] || 0;
+  return C;
+}
+
+function heThong(r, C) {
+  const m = r.mkh.toUpperCase(); let h = C.macDinh;
+  for (const [k, dau, v] of C.ma) if (dau ? m.startsWith(k) : m === k) { h = v; break; }
+  for (const t of C.tach) {
+    if (t.goc !== h) continue;
+    const dung = t.nv ? r.nv === t.nv : t.rx.test((t.tren || ['dc', 'kh', 'dg']).map(k => r[k]).join(' ')) && !(t.truKy && KY.test(r.dg));
+    if (dung) return t.la;
+    if (t.khac) return t.khac;
+  }
+  return h;
+}
+
+function vungCua(r, C) {
+  const s = (r.dc + ' ').replace(/xa lộ (hà nội|ha noi)/giu, '');
+  if (BAC.test(s) || (C.v.hau && C.v.hau.test(r.mkh.trim()) && !(C.v.tru && r.mkh.startsWith(C.v.tru)))) return 'Miền Bắc';
+  if (C.v.trung && r.mkh.toUpperCase().includes(C.v.trung)) return 'Miền Trung';
+  return 'HCM';
+}
+
+/* ---------- 4. Sổ chi tiết bán hàng Misa ---------- */
+
+const COT = { 'Ngày hạch toán': 'ngay', 'Số chứng từ': 'so', 'Diễn giải chung': 'dg', 'Mã khách hàng': 'mkh', 'Tên khách hàng': 'kh', 'Địa chỉ': 'dc', 'Mã hàng': 'mh',
+  'Tên hàng': 'hang', 'ĐVT': 'dvt', 'Tổng số lượng bán': 'sl', 'SL bán theo ĐVC': 'kg', 'Đơn giá': 'gia', 'Doanh số bán': 'ds', 'Mã nhân viên bán hàng': 'nv' };
+
+function docSo(sheets) {
+  let ly = null;
+  for (const s of sheets) {
+    const h = s.dong.slice(0, 15).findIndex(r => r.some(x => sach(x) === 'Ngày hạch toán'));
+    if (h < 0) continue;
+    const vt = {}; s.dong[h].forEach((x, i) => { const k = COT[sach(x)]; if (k && !(k in vt)) vt[k] = i; });
+    const thieu = Object.keys(COT).filter(k => !(COT[k] in vt));
+    if (thieu.length) { ly = 'Sổ thiếu cột: ' + thieu.join(', ') + '. Vào Misa bật lại các cột này rồi xuất lại.'; continue; }
+    const dong = []; let cong = null;
+    for (const r of s.dong.slice(h + 1)) {
+      if (cong === null && sach(r[vt.ngay]).includes('Tổng cộng')) cong = so(r[vt.ds]);
+      if (r[vt.so] == null || r[vt.so] === '') continue;
+      const x = {}; for (const k in vt) x[k] = k === 'sl' || k === 'kg' || k === 'gia' || k === 'ds' ? so(r[vt[k]]) : k === 'ngay' ? ngayCua(r[vt.ngay], s.he1904) : sach(r[vt[k]]);
+      if (!x.ngay) throw new Error('Có dòng không đọc được ngày hạch toán: ' + (sach(r[vt.ngay]) || 'ô trống') + ', chứng từ ' + x.so + '.');
+      dong.push(x);
+    }
+    if (!dong.length) throw new Error('Sổ không có dòng bán hàng nào.');
+    const tong = dong.reduce((a, x) => a + x.ds, 0);
+    if (cong !== null && Math.abs(cong - tong) > 1)
+      throw new Error('Tổng các dòng (' + Math.round(tong).toLocaleString('vi-VN') + ') khác dòng Tổng cộng (' + Math.round(cong).toLocaleString('vi-VN') + '). Chưa lưu gì. Xuất lại file từ Misa.');
+    return { dong, tong, khop: cong !== null };
+  }
+  throw new Error(ly || 'Không thấy cột "Ngày hạch toán". Đây không phải Sổ chi tiết bán hàng của Misa.');
+}
+
+/* Gộp sổ thành bản lưu theo ngày. Giá vốn và chiết khấu lấy theo lúc nạp, nên đổi giá sau này không làm đổi số ngày cũ.
+   Mỗi dòng r = [hệ thống, hàng, đvt, 0đ?, sl, kg, doanh số, thực nhận, giá vốn|null, sl dương, kg dương] */
+function gopNgay(so_, C) {
+  const theo = new Map();
+  for (const x of so_.dong) { if (!theo.has(x.ngay)) theo.set(x.ngay, []); theo.get(x.ngay).push(x); }
+  return [...theo.keys()].sort().map(ngay => {
+    const ds = theo.get(ngay), T = [], H = [], U = [], iT = {}, iH = {}, iU = {}, r = new Map(), don = {}, diem = {}, vung = {}, bac = {}, si = {}, am = [], ky = {}, nv = {};
+    const ma = (o, a, k) => k in o ? o[k] : (a.push(k), o[k] = a.length - 1);
+    for (const x of ds) {
+      const h = heThong(x, C), kenh = C.kenh(h), v = vungCua(x, C), tang = x.gia === 0 ? 1 : 0;
+      const gv = C.qd.get(x.hang.toLowerCase() + '|' + x.dvt.toLowerCase());
+      const net = kenh === 'Trực tiếp' && x.ds > 0 ? x.ds * (1 - ((C.theo[h] || {}).ck || 0)) : x.ds;
+      const k = [ma(iT, T, h), ma(iH, H, x.hang), ma(iU, U, x.dvt), tang].join('|');
+      let o = r.get(k); if (!o) r.set(k, o = [...k.split('|').map(Number), 0, 0, 0, 0, gv == null ? null : 0, 0, 0]);
+      o[4] += x.sl; o[5] += x.kg; o[6] += x.ds; o[7] += net; if (gv != null) o[8] += x.sl * gv;
+      if (x.sl > 0) { o[9] += x.sl; o[10] += x.kg; }
+      (don[h] ||= new Set()).add(x.so); if (x.dc) (diem[h] ||= new Set()).add(x.dc);
+      vung[v] = (vung[v] || 0) + x.ds; if (v === 'Miền Bắc') bac[h] = (bac[h] || 0) + x.ds;
+      if (kenh === 'Khách sỉ') { const s = si[x.kh || x.mkh] ||= [0, new Set()]; s[0] += x.ds; s[1].add(x.so); }
+      if (x.ds < 0) am.push([h, x.hang, tron(x.sl, 2), Math.round(x.ds), x.so, x.dg.slice(0, 120)]);
+      if (kenh === 'Ký gửi') { const m = KY.exec(x.dg); if (m) { const q = h + '|' + m[0]; ky[q] = (ky[q] || 0) + x.ds; } }
+      if (x.nv) { const q = nv[x.nv] ||= {}; q[h] = (q[h] || 0) + x.ds; }
+    }
+    // mã nhân viên trong Misa lệch với phân công: mã thuộc về người có doanh số lớn nhất dưới mã đó
+    const lech = [];
+    for (const m in nv) {
+      const s = {}; for (const h in nv[m]) s[C.sale(h)] = (s[C.sale(h)] || 0) + nv[m][h];
+      const chu = Object.keys(s).sort((a, b) => s[b] - s[a])[0];
+      for (const h in nv[m]) if (C.sale(h) !== chu && nv[m][h] > 5e6 && C.kenh(h) !== 'Khách sỉ') lech.push([h, m, chu, Math.round(nv[m][h])]);
+    }
+    const dem = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.size])), nguyen = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v)]));
+    return {
+      ngay, dong: ds.length, tong: Math.round(ds.reduce((a, x) => a + x.ds, 0)), T, H, U,
+      r: [...r.values()].map(o => [o[0], o[1], o[2], o[3], tron(o[4], 3), tron(o[5], 3), Math.round(o[6]), Math.round(o[7]), o[8] == null ? null : Math.round(o[8]), tron(o[9], 3), tron(o[10], 3)]),
+      don: dem(don), diem: dem(diem), vung: nguyen(vung), bac: nguyen(bac),
+      si: Object.entries(si).map(([k, v]) => [k, Math.round(v[0]), v[1].size]).sort((a, b) => b[1] - a[1]).slice(0, 60),
+      am: am.sort((a, b) => a[3] - b[3]).slice(0, 60), lech, ky: Object.entries(ky).map(([k, v]) => [...k.split('|'), Math.round(v)])
+    };
+  });
+}
+
+/* ---------- 5. Gộp nhiều ngày và quy đổi đơn vị ---------- */
+
+/* Đầu vào: các bản lưu ngày. Đầu ra: dòng gộp theo hệ thống + hàng + đvt + 0đ, đã quy thùng về hộp/gói/kg và tính kg. */
+function gopKy(ngays, C) {
+  const m = new Map();
+  for (const d of ngays) for (const r of d.r) {
+    const ht = d.T[r[0]], hang = d.H[r[1]], dvt = d.U[r[2]], k = ht + '|' + hang + '|' + dvt + '|' + r[3];
+    let o = m.get(k);
+    if (!o) m.set(k, o = { ht, hang, dvt, tang: r[3] === 1, mat: gonTen(hang), nhom: nhomCua(gonTen(hang)), kenh: C.kenh(ht), sl: 0, kg: 0, ds: 0, net: 0, von: 0, netVon: 0, slVon: 0, coVon: false, slD: 0, kgD: 0 });
+    o.sl += r[4]; o.kg += r[5]; o.ds += r[6]; o.net += r[7]; o.slD += r[9]; o.kgD += r[10];
+    if (r[8] != null) { o.coVon = true; o.von += r[8]; o.netVon += r[7]; o.slVon += r[4]; }
+  }
+  const a = [...m.values()];
+  for (const o of a) { const u = o.dvt === 'Vỉ' ? 'Gói' : o.dvt; o.dv = u === 'Hộp' && MOT_TRAI.test(o.mat) ? 'Trái' : u; }
+  // đơn vị bán lẻ chính của từng mặt hàng, dùng để quy thùng
+  const nho = new Map();
+  for (const o of a) if (o.dv !== 'Thùng' && o.slD > 0) { const k = o.mat + '\u0000' + o.dv, q = nho.get(k) || [0, 0]; q[0] += o.slD; q[1] += o.kgD; nho.set(k, q); }
+  const le = {};
+  for (const k of [...nho.keys()].sort()) {
+    const [mat, dv] = k.split('\u0000'), [s, kg] = nho.get(k);
+    if (!(mat in le) || s > le[mat][2]) le[mat] = [dv, (dv === 'kg' ? 1 : nang(mat)) || kg / s, s];
+  }
+  for (const o of a) {
+    const n = nang(o.mat);
+    if (o.dv === 'Thùng') {
+      const [u, w] = le[o.mat] && le[o.mat][1] ? le[o.mat] : n ? ['Hộp', n] : ['kg', 1];
+      o.slq = o.kg / w; o.dvq = u; o.kgq = o.kg;
+    } else { o.slq = o.sl; o.dvq = o.dv; o.kgq = o.dv === 'kg' ? o.sl : n ? o.sl * n : o.kg; }
+  }
+  return a;
+}
+
+const cong = (o, k, v) => { o[k] = (o[k] || 0) + v; };
+
+/* Số lượng từng mặt hàng: ban = bán không gồm 0đ và ký gửi; kenh = theo hệ thống, gồm ký gửi. */
+function soLuong(g, truoc, C) {
+  const m = new Map(), lay = (o, tao) => { const k = o.mat + '|' + o.dvq; if (!m.has(k) && tao) m.set(k, { k, mat: o.mat, dv: o.dvq, nhom: o.nhom, ban: 0, tang: 0, kyGui: 0, kg: 0, ds: 0, dsKyGui: 0, net: 0, von: 0, netVon: 0, truoc: truoc ? 0 : null, kgTruoc: truoc ? 0 : null, kenh: {}, kenhTruoc: {} }); return m.get(k); };
+  for (const o of g) {
+    if (o.nhom === 'Khác') continue;
+    const x = lay(o, true), kg = o.kenh === 'Ký gửi';
+    if (o.tang) x.tang += o.slq; else { cong(x.kenh, o.ht, o.slq); if (kg) x.kyGui += o.slq; else { x.ban += o.slq; x.kg += o.kgq; } }
+    if (kg) x.dsKyGui += o.ds; else x.ds += o.ds;
+    if (o.coVon) { x.von += o.von; x.netVon += o.netVon; }
+    x.net += o.net;
+  }
+  if (truoc) for (const o of truoc) {
+    if (o.nhom === 'Khác' || o.tang || o.kenh === 'Ký gửi') continue;
+    const x = lay(o, true); x.truoc += o.slq; x.kgTruoc += o.kgq; cong(x.kenhTruoc, o.ht, o.slq);
+  }
+  return [...m.values()].sort((a, b) => b.ds - a.ds || b.ban - a.ban);
+}
+
+/* Kg theo nhóm hàng, không gồm 0đ và ký gửi. */
+function theoNhom(g, truoc) {
+  const m = {};
+  const di = (a, k) => { for (const o of a || []) if (o.nhom !== 'Khác' && !o.tang && o.kenh !== 'Ký gửi') { const x = m[o.nhom] ||= { nhom: o.nhom, kg: 0, truoc: truoc ? 0 : null, ds: 0 }; x[k] += o.kgq; if (k === 'kg') x.ds += o.ds; } };
+  di(g, 'kg'); di(truoc, 'truoc');
+  return Object.values(m).sort((a, b) => b.kg - a.kg);
+}
+
+/* Bảng theo hệ thống hoặc theo sale. thang = tháng của ngày cuối kỳ, nd = số ngày trong kỳ. */
+function theoNguon(ngays, g, ngaysTruoc, C, thang, nd, khoa) {
+  const ra = {}, k = khoa === 'sale' ? C.sale : h => h;
+  const lay = t => ra[t] ||= { ten: t, ds: 0, tinhTarget: 0, target: 0, truoc: ngaysTruoc ? 0 : null, net: 0, von: 0, netVon: 0, don: 0, diem: 0, bac: 0, cl: 0, tang: 0, he: [] };
+  for (const h of C.he) { const x = lay(k(h.ten)); x.target += C.target(h.ten, thang) * nd / 7; if (!x.he.includes(h.ten)) x.he.push(h.ten); }
+  for (const o of g) {
+    const x = lay(k(o.ht)); x.ds += o.ds; x.net += o.net; if (C.target(o.ht, thang)) x.tinhTarget += o.ds;
+    if (o.coVon) { x.von += o.von; x.netVon += o.netVon; if (o.tang) x.tang += o.von; }
+    if (o.nhom === 'Nho mẫu đơn' || o.nhom === 'Dâu tây') x.cl += o.ds;
+    if (!x.he.includes(o.ht)) x.he.push(o.ht);
+  }
+  for (const d of ngays) { for (const h in d.don) lay(k(h)).don += d.don[h]; for (const h in d.diem) { const x = lay(k(h)); x.diem = Math.max(x.diem, d.diem[h]); } for (const h in d.bac) lay(k(h)).bac += d.bac[h]; }
+  if (ngaysTruoc) for (const d of ngaysTruoc) for (const r of d.r) { const h = d.T[r[0]]; if (khoa !== 'sale' || C.target(h, thang)) lay(k(h)).truoc += r[6]; }
+  for (const x of Object.values(ra)) {
+    x.lai = x.netVon - x.von; x.laiPct = x.netVon > 0 ? x.lai / x.netVon : null; x.phuVon = x.net ? x.netVon / x.net : null;
+    x.dat = x.target ? x.tinhTarget / x.target : null; x.ss = x.truoc ? (khoa === 'sale' ? x.tinhTarget : x.ds) / x.truoc - 1 : null;
+    x.kyGui = x.he.length > 0 && x.he.every(C.kyGui);
+  }
+  return Object.values(ra);
+}
+
+/* Hàng bán lỗ hoặc lãi mỏng, tính cả hàng tặng 0đ. */
+function banLo(g, C, nguong) {
+  const m = new Map();
+  for (const o of g) if (o.coVon) {
+    const k = o.ht + '|' + o.hang + '|' + o.dvt; let x = m.get(k);
+    if (!x) m.set(k, x = { ht: o.ht, hang: o.hang, dvt: o.dvt, nhom: o.nhom, sl: 0, tang: 0, ds: 0, net: 0, von: 0 });
+    x.sl += o.slVon; if (o.tang) x.tang += o.slVon; x.ds += o.ds; x.net += o.netVon; x.von += o.von;
+  }
+  return [...m.values()].map(x => ({ ...x, lai: x.net - x.von, pct: x.net ? (x.net - x.von) / x.net : null, nhan: x.sl ? x.net / x.sl : 0, gv: x.sl ? x.von / x.sl : 0 }))
+    .filter(x => x.ds > 0 && x.pct < nguong).sort((a, b) => a.lai - b.lai);
+}
+
+const thieuVon = g => { const m = {}; for (const o of g) if (!o.coVon && o.ds > 0) { const x = m[o.hang + '|' + o.dvt] ||= { hang: o.hang, dvt: o.dvt, ds: 0, nhom: o.nhom }; x.ds += o.ds; } return Object.values(m).sort((a, b) => b.ds - a.ds); };
+
+const hangTang = g => { const m = {}; for (const o of g) if (o.tang && o.nhom !== 'Khác') { const x = m[o.ht] ||= { ht: o.ht, von: 0, hang: {}, ds: 0 }; if (o.coVon) x.von += o.von; cong(x.hang, o.mat + '|' + o.dvq, o.slq); }
+  for (const o of g) if (!o.tang && m[o.ht]) m[o.ht].ds += o.ds; return Object.values(m).sort((a, b) => b.von - a.von); };
+
+/* Kênh ngừng đặt: trước đó đặt đều, nay quá lâu chưa đặt lại. den = ngày đang xem; ngays = các ngày đã lưu trong 21 ngày gần nhất.
+   "Đặt đều" = có đơn từ 4 ngày trở lên trong 21 ngày. Báo khi khoảng nghỉ dài hơn 2 lần nhịp thường, và ít nhất 3 ngày. */
+function ngungDat(ngays, den, C) {
+  const co = ngays.filter(d => d.ngay <= den && cachNgay(d.ngay, den) < 21).sort((a, b) => a.ngay < b.ngay ? -1 : 1); if (co.length < 7) return [];
+  const m = new Map();
+  for (const d of co) for (const o of gopKy([d], C)) {
+    if (o.tang || o.nhom === 'Khác' || o.kenh !== 'Trực tiếp' || o.slq <= 0) continue;
+    const k = o.ht + '|' + o.mat + '|' + o.dvq; let x = m.get(k); if (!x) m.set(k, x = { ht: o.ht, mat: o.mat, dv: o.dvq, nhom: o.nhom, ngay: new Set(), sl: 0, ds: 0 });
+    x.ngay.add(d.ngay); x.sl += o.slq; x.ds += o.ds;
+  }
+  const ra = [];
+  for (const x of m.values()) {
+    const n = [...x.ngay].sort(); if (n.length < 4) continue;
+    const cuoi = n[n.length - 1], nhip = cachNgay(n[0], cuoi) / (n.length - 1);
+    // chỉ đếm những ngày thật sự có sổ, để ngày chưa nạp không bị tính là ngày kênh ngừng đặt
+    const nghi = co.filter(d => d.ngay > cuoi).length;
+    if (nghi >= 3 && nghi > 2 * nhip) ra.push({ ...x, lan: n.length, ngay: undefined, cuoi, nghi, nhip, tbLan: x.sl / n.length, dsLan: x.ds / n.length });
+  }
+  return ra.sort((a, b) => b.dsLan - a.dsLan);
+}
+
+/* Khách sỉ mua đều mà lâu chưa đặt lại, cùng cách tính nhịp. */
+function siNgung(ngays, den) {
+  const co = ngays.filter(d => d.ngay <= den && cachNgay(d.ngay, den) < 28).sort((a, b) => a.ngay < b.ngay ? -1 : 1); if (co.length < 7) return [];
+  const m = {}; for (const d of co) for (const [ten, ds] of d.si || []) if (ds > 0) { const x = m[ten] ||= { ten, ngay: [], ds: 0 }; x.ngay.push(d.ngay); x.ds += ds; }
+  return Object.values(m).filter(x => x.ngay.length >= 3).map(x => { const cuoi = x.ngay[x.ngay.length - 1]; return { ten: x.ten, ds: x.ds, lan: x.ngay.length, cuoi, nhip: cachNgay(x.ngay[0], cuoi) / (x.ngay.length - 1), nghi: co.filter(d => d.ngay > cuoi).length }; })
+    .filter(x => x.nghi >= 3 && x.nghi > 2 * x.nhip).sort((a, b) => b.ds - a.ds);
+}
+
+/* ---------- 6. Tồn kho ---------- */
+
+/* Sức bán bình quân ngày (kg theo nhóm, và theo từng mặt hàng), không gồm 0đ; gồm cả ký gửi vì hàng cũng ra từ kho,
+   nhưng ký gửi ghi sổ dồn theo kỳ đối soát nên chia đều cho 15 ngày của kỳ. */
+function sucBan(ngays, den, soNgay, C) {
+  const co = ngays.filter(d => d.ngay <= den && cachNgay(d.ngay, den) < soNgay), n = co.length; if (!n) return null;
+  const nhom = {}, mat = {};
+  for (const o of gopKy(co, C)) if (!o.tang && o.nhom !== 'Khác' && o.kenh !== 'Ký gửi') { cong(nhom, o.nhom, o.kgq / n); cong(mat, o.mat.toLowerCase(), o.kgq / n); }
+  const nua = ngays.filter(d => d.ngay <= den && cachNgay(d.ngay, den) < 31), nn = nua.length ? Math.max(15, Math.min(31, cachNgay(nua.reduce((a, d) => d.ngay < a ? d.ngay : a, den), den) + 1)) : 0;
+  if (nn) for (const o of gopKy(nua, C)) if (!o.tang && o.nhom !== 'Khác' && o.kenh === 'Ký gửi') { cong(nhom, o.nhom, o.kgq / nn); cong(mat, o.mat.toLowerCase(), o.kgq / nn); }
+  return { nhom, mat, n };
+}
+
+/* Đọc báo cáo tồn kho: nhận mọi bảng có cột tên hàng và cột số lượng tồn/cuối kỳ. */
+function docTon(sheets) {
+  const TEN = /^tên (hàng|vật tư|sản phẩm)/i, DV = /^(đvt|đơn vị( tính)?)/i, TON = /(tồn cuối|cuối kỳ|sl tồn|số lượng tồn|tồn kho|^tồn$)/i;
+  for (const s of sheets) for (let h = 0; h < Math.min(20, s.dong.length); h++) {
+    const r = (s.dong[h] || []).map(sach), r2 = (s.dong[h + 1] || []).map(sach), iTen = r.findIndex(x => TEN.test(x)); if (iTen < 0) continue;
+    let iTon = r.findIndex(x => TON.test(x)); if (iTon < 0) continue;
+    const phu = r2.some(x => /^số lượng$/i.test(x)); // tiêu đề hai tầng: Cuối kỳ -> Số lượng | Giá trị
+    if (phu) for (let i = iTon; i < iTon + 4; i++) if (/^số lượng$/i.test(r2[i] || '')) { iTon = i; break; }
+    const iDv = r.findIndex(x => DV.test(x)), ra = [];
+    for (const d of s.dong.slice(h + (phu ? 2 : 1))) { const ten = sach(d[iTen]), sl = so(d[iTon]); if (ten && sl && !/^(tổng|cộng)/i.test(ten)) ra.push({ ten, dv: iDv < 0 ? '' : sach(d[iDv]), sl }); }
+    if (ra.length) return ra;
+  }
+  throw new Error('Không thấy cột tên hàng và cột tồn cuối kỳ trong file này.');
+}
+
+/* Kg của một đơn vị tồn. Thùng: số hộp hoặc kg mỗi thùng trong bảng giá vốn. Hàng đếm trái: kg bình quân trong sổ (ban). 0 = chưa biết, phải hỏi. */
+function kgDonVi(ten, dv, quydoi = [], thung = {}, ban = []) {
+  const u = sach(dv).toLowerCase(), t = gonTen(ten).toLowerCase();
+  if (u === 'kg') return 1; if (u === 'gram' || u === 'g') return .001;
+  if (u === 'thùng') { for (const [h, d, ma] of quydoi) if (sach(d).toLowerCase() !== 'thùng' && gonTen(h).toLowerCase() === t && thung[ma]) { const k = kgDonVi(ten, d, quydoi, thung, ban); if (k) return thung[ma] * k; } return 0; }
+  const n = nang(ten); if (n) return n;
+  const x = ban.find(b => b.mat.toLowerCase() === t && b.dv.toLowerCase() === u && b.ban > 0 && b.kg > 0); return x ? x.kg / x.ban : 0;
+}
+
+/* ---------- 7. Đọc file cấu hình và file giá vốn ---------- */
+
+const sauTieuDe = (s, cot) => { const h = s.dong.findIndex(r => sach(r[0]) === cot); if (h < 0) throw new Error('Sheet "' + s.ten + '" thiếu cột "' + cot + '".'); return { dau: s.dong[h].map(sach), dong: s.dong.slice(h + 1).filter(r => sach(r[0])) }; };
+function docCauHinh(sheets) {
+  const t = n => { const s = sheets.find(x => sach(x.ten) === n); if (!s) throw new Error('File thiếu sheet "' + n + '".'); return s; };
+  const a = sauTieuDe(t('Hệ thống'), 'Hệ thống'), i = k => a.dau.indexOf(k);
+  const he = a.dong.map(r => { const target = {}; a.dau.forEach((h, j) => { const m = /^Target (\d{4}-\d{2})$/.exec(h); if (m && so(r[j])) target[m[1]] = so(r[j]); }); return { ten: sach(r[0]), sale: sach(r[i('Sale')]), kenh: sach(r[i('Kênh')]), ck: so(r[i('Chiết khấu')]), target }; });
+  const ma = sauTieuDe(t('Mã khách'), 'Mã KH').dong.map(r => [sach(r[0]), sach(r[1])]);
+  const quydoi = sauTieuDe(t('Quy đổi giá vốn'), 'Tên hàng (Misa)').dong.map(r => [sach(r[0]), sach(r[1]), sach(r[2])]);
+  return { he, ma, quydoi };
+}
+function docGiaVon(sheets) {
+  const s = sheets.find(x => sach(x.ten) === 'Quy cách bán'); if (!s) throw new Error('File thiếu sheet "Quy cách bán".');
+  const h = s.dong.findIndex(r => r.some(x => sach(x) === 'Tổng giá vốn')); if (h < 0) throw new Error('Sheet "Quy cách bán" thiếu cột "Tổng giá vốn".');
+  const dau = s.dong[h].map(sach), iG = dau.indexOf('Tổng giá vốn'), iT = dau.findIndex(x => /đơn vị\/thùng/i.test(x)), iL = dau.findIndex(x => /lãi\/thùng/i.test(x)), gia = {}, thung = {};
+  for (const r of s.dong.slice(h + 1)) { const m = sach(r[0]); if (!m) continue; if (typeof r[iG] === 'number') gia[m] = r[iG]; if (iT >= 0 && so(r[iT]) > 0 && (iL < 0 || r[iL] === true || r[iL] === 1 || sach(r[iL]).toUpperCase() === 'TRUE')) thung[m] = so(r[iT]); }
+  return { gia, thung };
+}
+
+/* ---------- 8. Cảnh báo ---------- */
+
+const so0 = n => Math.round(n).toLocaleString('vi-VN');
+const so1 = n => (Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('vi-VN');
+const ngan = n => +n.slice(8) + '.' + +n.slice(5, 7);
+const tienGon = n => { const a = Math.abs(n); return a >= 1e9 ? (Math.round(n / 1e7) / 100).toLocaleString('vi-VN') + ' tỷ' : a >= 1e6 ? so1(n / 1e6) + ' tr' : a >= 1e3 ? so0(n / 1e3) + ' nghìn' : so0(n) + ' đ'; };
+const DE_HONG = ['Dâu tây', 'Hồng giòn', 'Nấm', 'Cherry', 'Việt quất', 'Nho mẫu đơn', 'Nho khác'];
+
+/* Sổ nạp giữa ngày (dodang) mới có một phần đơn: không dùng để tính nhịp bán, mức giảm hay kênh ngừng đặt. */
+const duNgay = ngays => { const d = ngays.filter(x => !x.dodang); return d.length ? d : ngays; };
+
+/* Tồn kho theo nhóm hàng: đủ bán mấy ngày. ton = [{ten, nhom, sl, dv, kgDv, ngay}] */
+function phuTon(ton, ngays, C, ng) {
+  const du = duNgay(ngays), sb = du.length ? sucBan(du, du.reduce((a, d) => d.ngay > a ? d.ngay : a, ''), 7, C) : null, m = {};
+  for (const t of ton) {
+    const kg = t.sl * (t.kgDv || 0), x = m[t.nhom] ||= { nhom: t.nhom, kg: 0, ngay: t.ngay, mat: [], thieuKg: 0 };
+    x.kg += kg; if (!t.kgDv && t.sl) x.thieuKg++; if (t.ngay < x.ngay) x.ngay = t.ngay;
+    const b = sb ? sb.mat[gonTen(t.ten).toLowerCase()] || 0 : 0; x.mat.push({ ...t, kg, ban: b, du: b > 0 ? kg / b : null });
+  }
+  return Object.values(m).map(x => { const ban = sb ? sb.nhom[x.nhom] || 0 : 0, max = (ng.nhom || {})[x.nhom] || null; return { ...x, ban, du: ban > 0 ? x.kg / ban : null, max, soNgay: sb ? sb.n : 0 }; })
+    .filter(x => x.kg > 0 || x.thieuKg).sort((a, b) => (b.du ?? 1e9) / (b.max || 7) - (a.du ?? 1e9) / (a.max || 7));
+}
+
+/* Cảnh báo cho giám đốc. muc: 'do' xử lý ngay, 'vang' cần xem, 'xanh' theo dõi. Luôn tính đến ngày sổ mới nhất (den). */
+function canhBao({ ngays, den, homNay, C, ton, lo, loi, giaban, ng }) {
+  const ra = [], cua = (a, b) => ngays.filter(d => d.ngay >= a && d.ngay <= b), them = x => ra.push({ tien: 0, ...x, sale: x.sale || (x.ht ? C.sale(x.ht) : '') });
+  const giam = (ng.giam || 30) / 100, nguongLai = (ng.lai || 10) / 100;
+  const du = duNgay(ngays), denDu = du.reduce((a, d) => !a || d.ngay > a ? d.ngay : a, null), giua = ngays.filter(d => d.dodang && d.ngay > denDu);
+  const cuaDu = (a, b) => du.filter(d => d.ngay >= a && d.ngay <= b);
+
+  // hàng tồn
+  const phu = phuTon(ton, ngays, C, ng);
+  for (const x of phu) {
+    const cu = cachNgay(x.ngay, homNay), kg = so0(x.kg) + ' kg';
+    if (!den || !x.soNgay) { /* chưa có sổ thì chưa tính được sức bán */ }
+    else if (x.du === null && x.kg > 0) them({ khoa: 'ton-' + x.nhom, loai: 'ton', muc: 'do', ten: x.nhom + ' tồn ' + kg + ', 7 ngày qua không bán được', ct: 'Kiểm hàng thực tế trước khi chào tiếp.', hang: x.nhom, viec: 'Kiểm và đẩy tồn ' + x.nhom + ' (' + kg + ')' });
+    else if (x.max && x.du > x.max) them({ khoa: 'ton-' + x.nhom, loai: 'ton', muc: x.du > x.max * 1.5 ? 'do' : 'vang', tien: x.kg, ten: x.nhom + ' tồn đủ bán ' + so1(x.du) + ' ngày, ngưỡng ' + x.max + ' ngày', ct: 'Tồn ' + kg + ', đang bán ' + so0(x.ban) + ' kg mỗi ngày. Dư khoảng ' + so0(x.kg - x.max * x.ban) + ' kg.', hang: x.nhom, viec: 'Đẩy ' + so0(x.kg - x.max * x.ban) + ' kg ' + x.nhom + ' đang dư' });
+    else if (x.du < 1) them({ khoa: 'het-' + x.nhom, loai: 'ton', muc: 'vang', ten: x.nhom + ' sắp hết: chỉ đủ bán ' + so1(x.du) + ' ngày', ct: 'Tồn ' + kg + ', đang bán ' + so0(x.ban) + ' kg mỗi ngày.', hang: x.nhom, viec: 'Bổ sung ' + x.nhom + ' hoặc báo kênh giảm đơn' });
+    if (cu > (ng.tonCu || 2)) them({ khoa: 'toncu-' + x.nhom, loai: 'dulieu', muc: 'xanh', ten: 'Số tồn ' + x.nhom + ' đã ' + cu + ' ngày chưa cập nhật', ct: 'Kiểm ngày ' + ngan(x.ngay) + '. Cảnh báo tồn phía trên có thể đã lệch.', viec: 'Cập nhật tồn ' + x.nhom });
+  }
+
+  // lô hàng sắp về
+  for (const l of lo) {
+    if (l.tt === 've' || !l.eta) continue;
+    const k = cachNgay(homNay, l.eta), p = phu.find(x => x.nhom === l.nhom), day = p && p.max && p.du > p.max;
+    if (k < 0) them({ khoa: 'lo-' + l.id, loai: 'lo', muc: 'vang', ten: 'Lô ' + l.ten + ' quá ngày dự kiến ' + -k + ' ngày', ct: 'Dự kiến về ' + ngan(l.eta) + ', chưa đánh dấu đã về.' + (l.hang ? ' Hàng: ' + l.hang + '.' : ''), hang: l.hang || '', viec: 'Xác nhận lô ' + l.ten + ' đã về kho chưa', loId: l.id });
+    else if (k <= 3) them({ khoa: 'lo-' + l.id, loai: 'lo', muc: day ? 'do' : 'xanh', ten: 'Lô ' + l.ten + (k === 0 ? ' về hôm nay' : k === 1 ? ' về ngày mai' : ' về ngày ' + ngan(l.eta)), ct: (l.hang ? 'Hàng: ' + l.hang + '. ' : '') + (day ? 'Hàng cũ còn đủ bán ' + so1(p.du) + ' ngày, cần đẩy trước khi hàng mới vào.' : 'Chốt kênh nhận hàng trước khi lô vào kho.'), hang: l.hang || '', viec: 'Chốt phân bổ lô ' + l.ten + ' theo kênh đã có đơn', loId: l.id });
+  }
+
+  // chất lượng hàng do người dùng ghi
+  for (const l of loi) if (!l.xong) them({ khoa: 'loi-' + l.id, loai: 'chat', muc: cachNgay(l.ngay, homNay) <= 7 ? 'do' : 'vang', ten: l.hang + (l.noi ? ' ở ' + l.noi : '') + ': ' + l.moTa, ct: 'Ghi ngày ' + ngan(l.ngay) + (l.nguon ? ', theo ' + l.nguon : '') + '.', hang: l.hang, ht: C.theo[l.noi] ? l.noi : '', viec: 'Xử lý ' + l.hang.toLowerCase() + (l.noi ? ' ở ' + l.noi : '') + ': ' + l.moTa, loiId: l.id });
+
+  const g7 = den ? cua(luiNgay(den, -6), den) : [], d7 = denDu ? cuaDu(luiNgay(denDu, -6), denDu) : [], t7 = denDu ? cuaDu(luiNgay(denDu, -13), luiNgay(denDu, -7)) : [];
+  if (g7.length) {
+    const G = gopKy(g7, C), tu = g7.length === 1 ? 'ngày ' + ngan(den) : 'trong 7 ngày đến ' + ngan(den);
+    // mặt hàng sụt mạnh: so cùng những ngày trong tuần có đủ sổ ở cả hai tuần
+    const cap = d7.filter(d => t7.some(t => t.ngay === luiNgay(d.ngay, -7)));
+    if (cap.length) {
+      const a = soLuong(gopKy(cap, C), gopKy(t7.filter(t => cap.some(d => luiNgay(d.ngay, -7) === t.ngay)), C), C), n = cap.length;
+      for (const x of a) {
+        if (!(x.truoc > 0)) continue;
+        const mat = 1 - x.ban / x.truoc, gia = x.ban ? x.ds / x.ban : 0, tien = gia ? (x.truoc - x.ban) * gia : 0;
+        if (mat < giam || (x.ban > 0 && tien < 5e6) || (!x.ban && x.kgTruoc < 20)) continue;
+        const h = Object.keys(x.kenhTruoc).map(k => [k, (x.kenhTruoc[k] || 0) - (x.kenh[k] || 0)]).sort((p, q) => q[1] - p[1])[0];
+        them({ khoa: 'giam-' + x.mat, loai: 'ban', muc: mat >= .5 && DE_HONG.includes(x.nhom) && n >= 3 ? 'do' : 'vang', tien, ten: x.mat + (x.ban ? ' giảm ' + so0(mat * 100) + '%' : ' không bán được') + ' so với cùng ' + (n === 1 ? 'thứ' : n + ' ngày') + ' tuần trước',
+          ct: so1(x.ban) + ' ' + x.dv.toLowerCase() + ', trước đó ' + so1(x.truoc) + '. Giảm nhiều nhất ở ' + h[0] + ' (' + so1(h[1]) + ' ' + x.dv.toLowerCase() + ').', hang: x.mat, ht: h[0], viec: 'Hỏi ' + h[0] + ' vì sao giảm ' + x.mat });
+      }
+    }
+    // bán lỗ, lãi mỏng
+    const bl = banLo(G, C, nguongLai), lo_ = bl.filter(x => x.lai < 0), mong = bl.filter(x => x.lai >= 0);
+    const loNho = lo_.filter(x => x.lai > -2e5);
+    if (loNho.length) them({ khoa: 'lo-nho', loai: 'lai', muc: 'xanh', tien: loNho.reduce((a, x) => a - x.lai, 0), ten: loNho.length + ' mã khác bán dưới giá vốn, mỗi mã lỗ dưới 200 nghìn', ct: loNho.slice(0, 4).map(x => gonTen(x.hang) + ' ở ' + x.ht).join('; ') + (loNho.length > 4 ? '; và ' + (loNho.length - 4) + ' mã khác' : '') + '. Cộng lại ' + tienGon(loNho.reduce((a, x) => a - x.lai, 0)) + ' ' + tu + '.', viec: 'Rà giá các mã lỗ nhỏ' });
+    for (const x of lo_.filter(x => x.lai <= -2e5)) them({ khoa: 'lai-' + x.ht + '-' + x.hang + x.dvt, loai: 'lai', muc: x.lai <= -1e6 ? 'do' : 'vang', tien: -x.lai, ten: gonTen(x.hang) + ' ở ' + x.ht + ' bán dưới giá vốn', ct: 'Thực nhận ' + so0(x.nhan) + ' đ mỗi ' + x.dvt.toLowerCase() + ', giá vốn ' + so0(x.gv) + ' đ. Lỗ khoảng ' + tienGon(-x.lai) + ' ' + tu + (x.tang ? ', gồm ' + so1(x.tang) + ' ' + x.dvt.toLowerCase() + ' tặng 0đ' : '') + '.', ht: x.ht, hang: gonTen(x.hang), viec: 'Rà lại giá ' + gonTen(x.hang) + ' ở ' + x.ht });
+    if (mong.length) them({ khoa: 'mong', loai: 'lai', muc: 'xanh', ten: mong.length + ' mã lãi dưới ' + (ng.lai || 10) + '%', ct: mong.slice(0, 4).map(x => gonTen(x.hang) + ' ở ' + x.ht + ' (' + so1(x.pct * 100) + '%)').join('; ') + (mong.length > 4 ? '; và ' + (mong.length - 4) + ' mã khác' : '') + '.', viec: 'Rà giá các mã lãi dưới ' + (ng.lai || 10) + '%' });
+    // hàng tặng nhiều
+    for (const x of hangTang(G)) if (x.von >= (ng.tang || 5e6)) { const [k, v] = Object.entries(x.hang).sort((a, b) => b[1] - a[1])[0], [mat, dv] = k.split('|');
+      them({ khoa: 'tang-' + x.ht, loai: 'lai', muc: 'vang', tien: x.von, ten: x.ht + ' nhận hàng 0đ trị giá vốn ' + tienGon(x.von), ct: 'Nhiều nhất: ' + so1(v) + ' ' + dv.toLowerCase() + ' ' + mat + ', ' + tu + '. Bằng ' + (x.ds > 0 ? so1(x.von / x.ds * 100) + '% doanh số kênh này.' : 'toàn bộ, vì kênh chưa có doanh số.'), ht: x.ht, hang: mat, viec: 'Kiểm tra chương trình tặng hàng ở ' + x.ht }); }
+    // hàng trả, bù
+    const tra = {}; for (const d of g7) for (const [ht, hang, sl, tien, , dg] of d.am || []) { const x = tra[ht + '|' + hang] ||= { ht, hang, sl: 0, tien: 0, dg }; x.sl += sl; x.tien += tien; }
+    for (const x of Object.values(tra)) if (x.tien <= -1e6) them({ khoa: 'tra-' + x.ht + x.hang, loai: 'chat', muc: x.tien <= -1e7 ? 'do' : 'vang', tien: -x.tien, ten: x.ht + ' trả hàng hoặc giảm trừ ' + tienGon(-x.tien) + ': ' + gonTen(x.hang), ct: (x.dg ? 'Trong sổ ghi “' + x.dg + '”. ' : '') + 'Kiểm tra có phải do chất lượng hàng không.', ht: x.ht, hang: gonTen(x.hang), viec: 'Hỏi ' + x.ht + ' lý do trả ' + gonTen(x.hang) });
+    // thiếu giá vốn
+    const tv = thieuVon(G).filter(x => x.ds > 5e6);
+    if (tv.length) them({ khoa: 'thieuvon', loai: 'dulieu', muc: 'xanh', tien: tv.reduce((a, x) => a + x.ds, 0), ten: tv.length + ' mặt hàng chưa có giá vốn, doanh số ' + tienGon(tv.reduce((a, x) => a + x.ds, 0)), ct: tv.slice(0, 4).map(x => gonTen(x.hang) + ' ' + tienGon(x.ds)).join('; ') + '. Chưa tính được lãi các mã này.', viec: 'Bổ sung giá vốn ' + tv.slice(0, 2).map(x => gonTen(x.hang)).join(', ') });
+  } else if (giaban && giaban.ds) {
+    // chưa có sổ: dùng bảng giá trong file giá vốn, [hệ thống, mã, giá bán, thực nhận, giá vốn, lãi, % lãi, ngày, doanh số]
+    const am = giaban.ds.filter(x => x[5] < 0).map(x => ({ x, tien: -x[5] / x[2] * (x[8] || 0) })).sort((a, b) => b.tien - a.tien);
+    for (const { x, tien } of am.slice(0, 8)) them({ khoa: 'gia-' + x[0] + '-' + x[1], loai: 'lai', muc: tien >= 1e6 ? 'do' : 'vang', tien, ten: tenMa(x[1]) + ' ở ' + x[0] + ' bán dưới giá vốn', ct: 'Thực nhận ' + so0(x[3]) + ' đ, giá vốn ' + so0(x[4]) + ' đ, lãi ' + so1(x[6] * 100) + '%. Theo giá ngày ' + ngan(x[7]) + ' trong file giá vốn.', ht: x[0], hang: tenMa(x[1]), viec: 'Rà lại giá ' + tenMa(x[1]) + ' ở ' + x[0] });
+    if (am.length > 8) them({ khoa: 'gia-khac', loai: 'lai', muc: 'xanh', ten: (am.length - 8) + ' mã khác cũng đang dưới giá vốn', ct: am.slice(8, 13).map(({ x }) => tenMa(x[1]) + ' ở ' + x[0]).join('; ') + (am.length > 13 ? '…' : '.'), viec: 'Rà giá các mã dưới giá vốn trong file giá vốn' });
+  }
+
+  // kênh và khách ngừng đặt
+  if (den) {
+    const lai_ = new Set(), laiSi = new Set(); for (const d of giua) { for (const o of gopKy([d], C)) if (!o.tang && o.slq > 0) lai_.add(o.ht + '|' + o.mat + '|' + o.dvq); for (const [ten] of d.si || []) laiSi.add(ten); }
+    for (const x of ngungDat(du, denDu, C)) if (!lai_.has(x.ht + '|' + x.mat + '|' + x.dv)) { const nhip = Math.max(1, x.nhip), tuan = x.dsLan * 7 / nhip; them({ khoa: 'ngung-' + x.ht + '-' + x.mat, loai: 'ban', muc: tuan >= 2e7 ? 'do' : 'vang', tien: tuan, ten: x.ht + ' ngừng đặt ' + x.mat, ct: 'Trước đây ' + (nhip < 1.3 ? 'ngày nào cũng đặt' : 'khoảng ' + so0(nhip) + ' ngày đặt một lần') + ', mỗi lần ' + so0(x.tbLan) + ' ' + x.dv.toLowerCase() + '. Lần cuối ' + ngan(x.cuoi) + ', mất khoảng ' + tienGon(tuan) + ' mỗi tuần.', ht: x.ht, hang: x.mat, viec: 'Hỏi lại đơn ' + x.mat + ' ở ' + x.ht }); }
+    for (const x of siNgung(du, denDu)) if (!laiSi.has(x.ten)) { const nhip = Math.max(1, x.nhip), tuan = x.ds / x.lan * 7 / nhip; them({ khoa: 'si-' + x.ten, loai: 'ban', muc: tuan >= 5e7 ? 'do' : 'vang', tien: tuan, ten: 'Khách sỉ ' + x.ten + ' lâu chưa đặt lại', ct: 'Lần cuối ' + ngan(x.cuoi) + ', trước đây khoảng ' + so0(nhip) + ' ngày một lần, mỗi lần ' + tienGon(x.ds / x.lan) + '.', ht: C.macDinh, viec: 'Gọi lại khách sỉ ' + x.ten }); }
+    const cu = ngays.filter(d => d.tam && d.ngay < homNay && cachNgay(d.ngay, homNay) < 14).map(d => d.ngay).sort();
+    if (cu.length) them({ khoa: 'tam-' + cu[cu.length - 1], loai: 'dulieu', muc: 'xanh', ten: 'Số ngày ' + cu.map(ngan).join(', ') + ' còn là tạm tính', ct: 'Sổ được nạp ngay trong ngày, sau đó kế toán có thể đã nhập bổ sung.', viec: 'Nạp lại sổ ngày ' + cu.map(ngan).join(', ') });
+    // ngày thiếu sổ
+    const dau = ngays.reduce((a, d) => d.ngay < a ? d.ngay : a, den), tu = luiNgay(homNay, -13) > dau ? luiNgay(homNay, -13) : dau, thieu = chuoiNgay(tu, luiNgay(homNay, -1)).filter(n => !ngays.some(d => d.ngay === n));
+    if (thieu.length) them({ khoa: 'thieuso', loai: 'dulieu', muc: thieu.length > 2 ? 'vang' : 'xanh', ten: 'Thiếu sổ ' + thieu.length + ' ngày: ' + thieu.slice(0, 5).map(ngan).join(', ') + (thieu.length > 5 ? '…' : ''), ct: 'Thiếu ngày thì so sánh và nhịp đặt hàng sẽ lệch.', viec: 'Nạp sổ Misa các ngày còn thiếu' });
+  }
+  const B = { do: 0, vang: 1, xanh: 2 };
+  return ra.sort((a, b) => B[a.muc] - B[b.muc] || UU[a.loai] - UU[b.loai] || b.tien - a.tien);
+}
+const UU = { ton: 0, chat: 1, lo: 2, ban: 3, lai: 4, dulieu: 5 };
+/* "NHO MẪU ĐƠN 450G" -> "Nho mẫu đơn 450g" */
+const tenMa = m => { const s = m.toLowerCase(); return (s[0].toUpperCase() + s.slice(1)).replace(/hàn quốc/g, 'Hàn Quốc').replace(/ba lan/g, 'Ba Lan').replace(/ mỹ/g, ' Mỹ').replace(/ úc/g, ' Úc').replace(/ s(\d)/g, ' S$1').replace(/ (envy|gala|ambrosia|fuji|crisp red)\b/g, x => x.replace(/ [a-z]/g, c => c.toUpperCase())).replace(/ nzl\b/g, ' NZL'); };
+
+/* Tối đa 3 việc nên làm, mỗi loại rủi ro lấy cái nặng nhất trước để không dồn hết vào một chỗ. */
+function goiY(cb, viec, toiDa = 3) {
+  const co = new Set(viec.map(v => v.khoa).filter(Boolean)), con = cb.filter(x => x.viec && x.muc !== 'xanh' && !co.has(x.khoa)), ra = [], loai = new Set();
+  for (const x of con) if (ra.length < toiDa && !loai.has(x.loai)) { ra.push(x); loai.add(x.loai); }
+  for (const x of con) if (ra.length < toiDa && !ra.includes(x)) ra.push(x);
+  return ra;
+}
+
+/* Nhịp tuần của ngày n so với target tuần; target theo tháng của ngày cuối tuần, như báo cáo tuần. */
+function nhipTuan(ngays, n, C) {
+  const dau = dauTuan(n), cuoi = luiNgay(dau, 6), thang = cuoi.slice(0, 7), target = C.he.reduce((a, h) => a + C.target(h.ten, thang), 0);
+  const ngay = chuoiNgay(dau, cuoi).map(k => { const d = ngays.find(x => x.ngay === k); return { ngay: k, ds: d ? d.r.reduce((a, r) => a + (C.target(d.T[r[0]], thang) ? r[6] : 0), 0) : null, dodang: d ? !!d.dodang : false }; });
+  const cong_ = a => a.reduce((t, x) => t + x.ds, 0), co = ngay.filter(x => x.ds !== null), du = co.some(x => !x.dodang) ? co.filter(x => !x.dodang) : co, luyDu = cong_(du);
+  /* luy: đã bán, kể cả ngày đang dở. dat, chuan, duBao: chỉ tính trên những ngày đã đủ sổ. */
+  return { dau, cuoi, thang, target, ngay, luy: cong_(co), so: du.length, dodang: co.length > du.length, dat: target ? luyDu / target : null, chuan: du.length / 7, duBao: target && du.length ? luyDu / du.length * 7 / target : null };
+}
+
+/* Các ngày chốt kỳ đối soát ký gửi sắp tới. lich = [{ten, chot:[15, 0]}], 0 = ngày cuối tháng. */
+function chotKyGui(tu, soNgay, lich) {
+  const ra = [];
+  for (const n of chuoiNgay(tu, luiNgay(tu, soNgay))) { const d = +n.slice(8), cuoi = luiNgay(n, 1).slice(8) === '01', ten = (lich || []).filter(l => l.chot.includes(d) || (cuoi && l.chot.includes(0))).map(l => l.ten); if (ten.length) ra.push({ ngay: n, ten: ten.join(', ') }); }
+  return ra;
+}
+
+const TinhSo = { docXlsx, docSo, gopNgay, dungCfg, gopKy, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
+  heThong, vungCua, nhomCua, nang, gonTen, so, sach, iso, ngayCua, luiNgay, cachNgay, thuCua, dauTuan, chuoiNgay, tron, NHOM: [...new Set(NHOM.map(x => x[1]))] };
+if (typeof module !== 'undefined' && module.exports) module.exports = TinhSo; else g.TinhSo = TinhSo;
+})(typeof self !== 'undefined' ? self : this);
