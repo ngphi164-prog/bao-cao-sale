@@ -307,6 +307,18 @@ function soLuong(g, truoc, C) {
   return [...m.values()].sort((a, b) => b.ds - a.ds || b.ban - a.ban);
 }
 
+/* Đối chiếu tuần: gom một kỳ theo mặt hàng ('mat'), kênh ('kenh') hoặc sale ('sale'). Không gồm ký gửi. sl, kg không gồm hàng tặng và nhóm Khác; ds gồm hết. */
+function gomTuan(g, C, theo) {
+  const m = {}, t = { sl: 0, kg: 0, ds: 0 };
+  for (const o of g) {
+    if (o.kenh === 'Ký gửi') continue;
+    const khac = o.nhom === 'Khác', ten = theo === 'kenh' ? o.ht : theo === 'sale' ? C.sale(o.ht) || 'Chưa phân công' : khac ? 'Hàng khác, chiết khấu' : o.mat, dv = theo === 'mat' ? khac ? '' : o.dvq : 'kg', x = m[ten + '|' + dv] ||= { k: ten + '|' + dv, ten, dv, sl: 0, kg: 0, ds: 0 };
+    x.ds += o.ds; t.ds += o.ds; if (khac || o.tang) continue;
+    x.sl += theo === 'mat' ? o.slq : o.kgq; x.kg += o.kgq; t.kg += o.kgq; t.sl += o.kgq;
+  }
+  return { m, t };
+}
+
 /* Kg theo nhóm hàng, không gồm 0đ và ký gửi. */
 function theoNhom(g, truoc) {
   const m = {};
@@ -582,7 +594,7 @@ function chotKyGui(tu, soNgay, lich) {
   return ra;
 }
 
-const TinhSo = { docXlsx, docSo, gopNgay, dungCfg, gopKy, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
+const TinhSo = { docXlsx, docSo, gopNgay, dungCfg, gopKy, gomTuan, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
   heThong, vungCua, nhomCua, nang, gonTen, so, sach, iso, ngayCua, luiNgay, cachNgay, thuCua, dauTuan, chuoiNgay, tron, NHOM: [...new Set(NHOM.map(x => x[1]))] };
 if (typeof module !== 'undefined' && module.exports) module.exports = TinhSo; else g.TinhSo = TinhSo;
 })(typeof self !== 'undefined' ? self : this);

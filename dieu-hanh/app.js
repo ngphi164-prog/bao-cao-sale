@@ -86,7 +86,7 @@ function canNgay(ds) {
 }
 
 /* ---------- Trạng thái đang xem ---------- */
-const S = { tab: 'hom-nay', ngay: null, ky: 'ngay', xep: 'ds', kieu: 'ds', loc: '', tim: '', mo: {}, hop: null };
+const S = { tab: 'hom-nay', ngay: null, ky: 'ngay', xep: 'ds', kieu: 'ds', tuan: 'mat', tdo: 'sl', loc: '', tim: '', mo: {}, hop: null };
 const cfg = id => D.cfg.get(id) || null;
 const C = () => tinh('C', () => {
   const h = cfg('hethong') || {}, g = cfg('giavon') || {}, t = cfg('tach') || {};
@@ -167,7 +167,7 @@ function veHomNay() {
   <div class="rong">${co ? veTop3(k) : D.ngay.size ? '' : `<section class="cach">${chuaSo()}</section>${veNen()}`}
   <div class="cap cach"><section><div class="dautm"><h2>Việc tiếp theo</h2><a class="them" href="#ke-hoach">Kế hoạch${ic('phai')}</a></div>${viec.length ? `<ul class="ds">${viec.map(hangViec).join('')}</ul>` : '<p class="mo">Không còn việc nào đang mở.</p>'}</section>
   <section><div class="dautm"><h2>Nguy cơ hàng hóa</h2><a class="them" href="#canh-bao">${cb.length ? 'Tất cả ' + cb.length : 'Mở trang'}${ic('phai')}</a></div>${cb.length ? `<ul class="ds">${chonRui(cb, 3).map(x => hangCanh(x, true)).join('')}</ul>` : '<p class="mo">Chưa có cảnh báo nào.</p>'}</section></div>
-  <section class="cach"><div class="dautm"><h2>Nhịp tuần ${ngan(w.dau)}–${ngan(w.cuoi)}</h2><a class="them" href="#hieu-qua">Hiệu quả${ic('phai')}</a></div>${veNhip(w)}</section></div>`;
+  <section class="cach"><div class="dautm"><h2>Nhịp tuần ${ngan(w.dau)}–${ngan(w.cuoi)}</h2><a class="them" href="#ban-hang" data-lam="xemtuan">Đối chiếu tuần${ic('phai')}</a></div>${veNhip(w)}</section></div>`;
 }
 /* Ba cảnh báo đại diện, ưu tiên khác loại để thấy đủ các mặt. */
 const chonRui = (cb, n) => { const ra = [], l = new Set(); for (const x of cb) if (ra.length < n && x.loai !== 'dulieu' && !l.has(x.loai)) { ra.push(x); l.add(x.loai); } for (const x of cb) if (ra.length < n && !ra.includes(x)) ra.push(x); const B = { do: 0, vang: 1, xanh: 2 }; return ra.sort((a, b) => B[a.muc] - B[b.muc]); };
@@ -191,9 +191,29 @@ function veBanHang() {
   <h1>${!co ? 'Chưa có sổ trong kỳ này' : dau ? esc(dau.nhom) + ' bán nhiều nhất, ' + sl(dau.kg) + ' kg' : 'Không có hàng bán ra'}</h1>
   <p>${co ? k.ten + (S.ky === 'ngay' ? '' : ', đến ' + ngan(k.co[k.co.length - 1])) + (k.thieu.length ? '. Thiếu sổ ' + k.thieu.slice(0, 6).map(ngan).join(', ') : '') + (S.ky !== 'ngay' && k.dodang.length && !k.co.includes(k.dodang[0]) ? '. Chưa gồm ' + ngan(k.dodang[0]) + ' vì chưa hết ngày' : '') + '. ' + (k.gt ? 'Vạch trắng là ' + k.soVoi + '.' : chuaSoVi(k)) : 'Nạp sổ Misa để xem số.'}</p>
   ${co ? `<ul class="thanhn">${nh.slice(0, 8).map(x => `<li>${hinh(x.nhom)}<span class="t">${esc(x.nhom)}</span><span class="v">${sl(x.kg)} <small>kg${x.truoc != null && x.truoc > 0 ? ', ' + chGon(x.kg / x.truoc - 1) : ''}</small></span><span class="ray"><i style="width:${x.kg / max * 100}%"></i>${x.truoc ? `<u style="left:calc(${x.truoc / max * 100}% - 2px)"></u>` : ''}</span></li>`).join('')}</ul>` : `<div class="hanh"><button class="nut" data-lam="nap">${ic('nap')}Nạp sổ Misa</button></div>`}</div></section>${khongKho()}
-  ${co ? `<div class="rong">${S.ky === 'ngay' ? '' : veTop3(k)}<div class="${S.kieu === 'ds' ? 'haicot' : ''}"><section class="cach"><div class="dautm"><h2>Từng mặt hàng</h2>${nutChon('kieu', S.kieu, [['ds', 'Danh sách'], ['bang', 'Bảng theo kênh']])}</div>
+  ${co ? `<div class="rong">${S.ky === 'tuan' ? veTuan(n) : ''}${S.ky === 'ngay' ? '' : veTop3(k)}<div class="${S.kieu === 'ds' ? 'haicot' : ''}"><section class="cach"><div class="dautm"><h2>Từng mặt hàng</h2>${nutChon('kieu', S.kieu, [['ds', 'Danh sách'], ['bang', 'Bảng theo kênh']])}</div>
   <label class="o"><span class="mo nho">Tìm mặt hàng hoặc kênh</span><input id="tim" type="search" value="${esc(S.tim)}" autocomplete="off" placeholder="Ví dụ: dâu, nho 450g"></label><div id="dsh" style="margin-top:14px">${veDsHang(k)}</div></section>
   <div><section class="cach"><div class="dautm"><h2>Theo kênh</h2></div>${bangKenh(k)}</section>${bangSi(k)}</div></div></div>` : `<div class="rong"><section class="cach">${chuaSo()}</section></div>`}`;
+}
+/* Bảng đối chiếu tuần: tuần đang xem so với đúng những thứ đó của tuần trước, kèm các tuần trước nữa. */
+function veTuan(n) {
+  const k = kyXem('tuan', n), theo = S.tuan, do_ = S.tdo, gom = ds => T.gomTuan(T.gopKy(ds, C()), C(), theo), du = k.co.length === 7;
+  const cot = [], nhan = ds => { const a = ds[0], b = ds[ds.length - 1]; return a === b ? ngan(a) : (a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) : ngan(a)) + '–' + ngan(b); };
+  cot.push({ ten: k.tu === T.dauTuan(homNay()) ? 'Tuần này' : 'Tuần đang xem', phu: nhan(k.co), so: gom(k.ngays) });
+  if (k.gt) cot.push({ ten: du ? 'Tuần trước' : 'Cùng ngày tuần trước', phu: nhan(k.co.map(x => T.luiNgay(x, -7))), so: gom(k.truoc) });
+  for (let i = 1; i <= 3; i++) {
+    const w = T.chuoiNgay(T.luiNgay(k.tu, -7 * i), T.luiNgay(k.tu, -7 * i + 6)); canNgay(w); if (i === 1 && du && k.gt) continue;
+    const co = w.filter(x => D.ngay.has(x)); if (co.length) cot.push({ cu: true, ten: i === 1 ? 'Cả tuần trước' : 'Tuần ' + nhan(w), phu: co.length < 7 ? 'mới có ' + co.length + ' ngày' : i === 1 ? nhan(w) : 'đủ 7 ngày', so: gom(co.map(x => D.ngay.get(x))) });
+  }
+  const [a, b] = [cot[0].so, k.gt ? cot[1].so : null], v = (c, id) => c.m[id]?.[do_] || 0, nang = id => Math.max(...[a, b].filter(Boolean).map(c => (do_ === 'ds' ? c.m[id]?.ds : c.m[id]?.kg) || 0));
+  const goc = {}; for (const c of [a, b]) if (c) for (const id in c.m) goc[id] ||= c.m[id];
+  const ds = Object.values(goc).filter(x => Math.abs(v(a, x.k)) > .001 || b && Math.abs(v(b, x.k)) > .001).sort((x, y) => nang(y.k) - nang(x.k)), top = ds.slice(0, S.mo.tuan ? 300 : 15), so = q => !q ? '' : do_ === 'ds' ? tien(q) : sl(q);
+  const lech = (x, y) => { const d = x - y, p = y > 0 ? d / y : null, m = p != null && Math.abs(p) * 100 >= NG().giam ? d < 0 ? 'do' : 'tot' : ''; const pc = x <= 0 && y > 0 ? 'hết bán' : p == null ? x > 0 ? 'mới bán' : '' : chGon(p) + (p >= 2 ? ' lần' : ''); return `<td class="${m}">${Math.abs(d) < .05 ? '0' : (d > 0 ? '+' : '−') + (do_ === 'ds' ? tien(Math.abs(d)) : sl(Math.abs(d)))}<span class="pc">${pc}</span></td><td class="cp ${m}">${pc}</td>`; };
+  const dat = theo !== 'mat' && do_ === 'ds' && k.t.target ? Object.fromEntries((theo === 'kenh' ? k.he : k.sale).map(x => [x.ten, x.dat])) : null;
+  const tenC = theo === 'mat' ? 'Mặt hàng' : theo === 'kenh' ? 'Kênh' : 'Sale', dong = (ten, dv, f, dt) => `<td class="name">${ten}${dv ? `<span class="mo">${esc(dv)}</span>` : ''}</td>` + cot.map((c, i) => `<td${c.cu ? ' class="cu"' : ''}>${i ? so(f(c.so)) : `<b>${so(f(c.so)) || '0'}</b>`}</td>${b && i === 1 ? lech(f(a), f(b)) + (dat ? `<td>${dt == null ? '' : pt(dt)}</td>` : '') : ''}`).join('');
+  return `<section class="cach" id="dctuan"><div class="dautm"><h2>Đối chiếu theo tuần</h2>${nutChon('tuan', theo, [['mat', 'Mặt hàng'], ['kenh', 'Kênh'], ['sale', 'Sale']])}${nutChon('tdo', do_, [['sl', 'Số lượng'], ['ds', 'Doanh số']])}</div>
+  ${b ? '' : `<p class="mo" style="margin-bottom:10px">${chuaSoVi(k)}</p>`}<div class="scroll"><table class="tuan"><thead><tr><th class="name">${tenC}</th>${cot.map((c, i) => `<th${c.cu ? ' class="cu"' : ''}>${c.ten}<br><span class="ng">${c.phu}</span></th>${b && i === 1 ? '<th>Chênh</th><th class="cp">%</th>' + (dat ? '<th>Đạt<br>target</th>' : '') : ''}`).join('')}</tr></thead><tbody><tr class="tong">${dong('Tổng', do_ === 'ds' ? '' : 'kg', c => do_ === 'ds' ? c.t.ds : c.t.kg, k.t.target ? k.t.tinhTarget / k.t.target : null)}</tr>${top.map(x => `<tr>${dong(esc(x.ten), do_ === 'ds' || theo !== 'mat' ? '' : x.dv.toLowerCase(), c => v(c, x.k), dat?.[x.ten])}</tr>`).join('')}</tbody></table></div>
+  ${ds.length > top.length ? `<button class="them" data-lam="mo" data-k="tuan">Xem đủ ${ds.length} dòng</button>` : ''}<p class="mo nho" style="margin-top:8px">Tuần tính từ thứ Hai. ${b ? (du ? '' : 'Chênh so đúng những ngày đã có sổ trong tuần. ') + `Đỏ là giảm, xanh là tăng từ ${NG().giam}% trở lên. Xếp theo tuần cao hơn trong hai tuần. ` : ''}${do_ === 'sl' ? (theo === 'mat' ? 'Thùng đã quy về hộp, gói hoặc kg. ' : 'Số lượng quy về kg. ') + 'Không gồm hàng tặng và ký gửi.' : 'Không gồm ký gửi.' + (dat && b ? ' Đạt target tính theo số ngày đã có sổ.' : '')}</p></section>`;
 }
 function veDsHang(k) {
   const q = khongDau(S.tim.trim()), ds = k.sl.filter(x => (x.ban || x.kyGui || x.tang || x.truoc) && (!q || khongDau(x.mat + ' ' + x.nhom + ' ' + Object.keys(x.kenh).join(' ')).includes(q)));

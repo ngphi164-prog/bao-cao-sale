@@ -216,6 +216,7 @@ const LAM = {
   xoahop: () => { const h = HOP[S.hop.ten](S.hop.args || {}); veLai(); h.boXoa(); },
   lui: () => xemNgay(T.luiNgay(ngayXem(), -1)), toi: () => { if (ngayXem() < homNay()) xemNgay(T.luiNgay(ngayXem(), 1)); }, ngay: e => xemNgay(e.dataset.n),
   xemngay: e => { dongHop(); location.hash = '#hom-nay'; xemNgay(e.dataset.n); },
+  xemtuan: () => { S.ky = 'tuan'; },
   chon: e => { S[e.dataset.k] = e.dataset.v; ve(); }, mo: e => { S.mo[e.dataset.k] = true; ve(); },
   xong: e => { const id = e.dataset.id, v = D.viec.get(id); if (!v) return; const m = { ...v, xong: v.xong ? null : new Date().toISOString() }; m.xong && (m.xong = homNay() + m.xong.slice(10)); ghi('viec', id, m); tin(m.xong ? 'Đã xong: ' + v.ten : 'Đã mở lại việc.', 'Hoàn tác', () => ghi('viec', id, v)); },
   themviec: e => { const x = canh().find(c => c.khoa === e.dataset.k); if (!x) return; const id = maMoi(), han = T.luiNgay(homNay(), x.muc === 'do' ? 1 : 3); ghi('viec', id, { ten: x.viec, han, muc: x.muc === 'do' ? 'gap' : 'quantrong', ai: x.sale || '', ht: x.ht || '', ghiChu: x.ten + '. ' + x.ct, khoa: x.khoa, nguon: 'cảnh báo ngày ' + ngan(homNay()), xong: null, tao: homNay() }); tin('Đã đưa vào kế hoạch, hạn ' + ngan(han) + '.', 'Sửa', () => moHop('viec', { id })); },
