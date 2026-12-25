@@ -94,7 +94,7 @@ const HOP = {
   xacnhan: a => ({ ten: a.ten, nut: a.doi.length || a.them ? 'Áp dụng thay đổi' : null, than: a.doi.length ? `<p>${a.dau}</p><div class="scroll"><table><thead><tr><th class="name">Mục</th><th>Đang dùng</th><th>Trong file</th></tr></thead><tbody>${a.doi.slice(0, 120).map(x => `<tr><td class="name">${esc(x[0])}</td><td>${esc(x[1])}</td><td><b>${esc(x[2])}</b></td></tr>`).join('')}</tbody></table></div><p class="mo">Áp dụng cho sổ nạp từ bây giờ. Số các ngày đã nạp giữ nguyên.</p>` : `<p>${a.them || 'File này trùng với dữ liệu đang dùng, không có gì phải đổi.'}</p>`, luu: () => { for (const [b, id, d] of a.ghi) ghi(b, id, d); tin('Đã áp dụng ' + (a.doi.length || '') + ' thay đổi.'); } })
 };
 const gio = l => { if (!l) return ''; const d = new Date(l); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' ngày ' + d.getDate() + '.' + (d.getMonth() + 1); };
-const dsGia = (tim = '') => { const g = cfg('giavon'), q = khongDau((tim || '').trim()), ds = Object.keys(g.gia).filter(m => !q || khongDau(m).includes(q)); return ds.map(m => `<li><button type="button" data-lam="hop" data-hop="giasua" data-id="${esc(m)}" data-ve="gia"><b>${esc(T.tenMa(m))}</b><span>${f0.format(g.gia[m])}</span></button></li>`).join('') || '<li class="mo" style="padding:12px 0">Không có mã nào khớp.</li>'; };
+const dsGia = (tim = '') => { const g = cfg('giavon'), q = khongDau((tim || '').trim()), ds = Object.keys(g.gia).filter(m => !q || khongDau(m + NGU.tim(T.tenMa(m))).includes(q)); return ds.map(m => `<li><button type="button" data-lam="hop" data-hop="giasua" data-id="${esc(m)}" data-ve="gia"><b>${esc(T.tenMa(m))}</b><span>${f0.format(g.gia[m])}</span></button></li>`).join('') || '<li class="mo" style="padding:12px 0">Không có mã nào khớp.</li>'; };
 
 function veHop() {
   const h = HOP[S.hop.ten](S.hop.args || {}), cuon = $('.hthan', hopEl)?.scrollTop, cung = hopEl.dataset.ten === S.hop.ten;
@@ -110,7 +110,7 @@ DH.hopTheo = () => { if (S.hop && DSACH.includes(S.hop.ten) && !$$('input, selec
 function moHop(ten, args = {}, ve_ = null) { S.hop = { ten, args, ve: ve_ }; veHop(); }
 function dongHop() { S.hop = null; if (hopEl.open) hopEl.close(); }
 const veLai = () => { const v = S.hop?.ve; v ? moHop(v.ten, v.args || {}, v.ve || null) : dongHop(); };
-hopEl.addEventListener('close', () => { S.hop = null; datTin(); hopEl.innerHTML = ''; });
+hopEl.addEventListener('close', () => { if (hopEl.open) return; /* vừa đóng đã mở cửa sổ khác */ S.hop = null; datTin(); hopEl.innerHTML = ''; });
 hopEl.addEventListener('click', e => { if (e.target === hopEl && S.hop?.ten !== 'nap') dongHop(); });
 hopEl.addEventListener('submit', e => { e.preventDefault(); const h = HOP[S.hop.ten](S.hop.args || {}); if (!h.luu) return; const f = Object.fromEntries($$('#bieu [name]').map(x => [x.name, x.value])), sai = $$('#bieu [inputmode=decimal]').find(x => Number.isNaN(soGo(x.value))), loi = sai ? `Ô “${sai.labels[0]?.innerText.split('\n')[0] || sai.getAttribute('aria-label')}” cần là số, ví dụ 1.200 hoặc 12,5.` : h.luu(f); sai?.focus(); if (typeof loi === 'string') { const p = $('#loibieu'); p.textContent = loi; p.hidden = false; p.scrollIntoView({ block: 'nearest' }); } else if (!h.giu) veLai(); });
 
@@ -248,10 +248,10 @@ document.addEventListener('visibilitychange', sangNgay); setInterval(sangNgay, 6
 
 /* ---------- Khởi động, giữ nguyên chỗ đang xem khi app cập nhật bản mới ---------- */
 const truong = () => S.hop ? Object.fromEntries($$('#bieu [name], #o-cho').map(x => [x.id, x.value])) : null;
-window.claude?.hot?.snapshot?.(() => ({ s: { ngay: S.ngay, ky: S.ky, xep: S.xep, kieu: S.kieu, tim: S.tim, mo: S.mo }, hop: S.hop && S.hop.ten !== 'nap' ? S.hop : null, truong: truong() }));
+window.claude?.hot?.snapshot?.(() => ({ s: { ngay: S.ngay, ky: S.ky, xep: S.xep, kieu: S.kieu, tuan: S.tuan, tdo: S.tdo, tim: S.tim, mo: S.mo }, ngu: NGU.ma, hop: S.hop && S.hop.ten !== 'nap' ? S.hop : null, truong: truong() }));
 function batDau(d) {
-  Object.assign(S, d?.s || {}); S.tab = location.hash.slice(1) || 'hom-nay'; doiTrang();
-  moKho().then(() => { if (d?.hop && HOP[d.hop.ten]) { const cho = setInterval(() => { if (!D.cfg.size && K.loai === 'db') return; clearInterval(cho); try { S.hop = d.hop; veHop(); for (const id in d.truong || {}) { const e = document.getElementById(id); if (e) e.value = d.truong[id]; } } catch { dongHop(); } }, 150); setTimeout(() => clearInterval(cho), 8000); } });
+  Object.assign(S, d?.s || {}); if (d?.ngu) NGU.doi(d.ngu); S.tab = location.hash.slice(1) || 'hom-nay'; doiTrang();
+  moKho().then(() => { if (d?.hop && HOP[d.hop.ten]) { const cho = setInterval(() => { if (!D.cfg.size && K.loai === 'db') return; clearInterval(cho); try { S.hop = d.hop; veHop(); for (const id in d.truong || {}) { const e = document.getElementById(id); if (e) { e.value = d.truong[id]; if (id === 'o-van') NGU.giu(e); } } } catch { dongHop(); } }, 150); setTimeout(() => clearInterval(cho), 8000); } });
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(batDau) : batDau(window.claude?.hot?.data ?? {});
 Object.assign(DH, { moHop, dongHop, napFile, vanBaoCao, vanSale });

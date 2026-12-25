@@ -31,7 +31,7 @@ const D = Object.fromEntries(BO.map(k => [k, new Map()])); // tên bộ -> (id -
 const K = { loai: null, db: null, da: new Set(), loi: '', cham: false, hang: {} };
 /* Kết quả tính được nhớ lại đến khi dữ liệu đổi hoặc sang ngày mới. */
 let nho = new Map(), nhoNgay = '';
-const doi = () => { nho = new Map(); xinVe(); };
+const doi = () => { nho = new Map(); NGU.nap(D.cfg.get('dich')?.ds, (D.cfg.get('hethong')?.ds || []).flatMap(h => [h.ten, h.sale]), [...D.viec.values(), ...D.lo.values(), ...D.loi.values()].flatMap(v => [v.ten, v.ghiChu, v.ai, v.ht, v.hang, v.noi, v.moTa])); xinVe(); };
 const tinh = (k, f) => { const h = homNay(); if (h !== nhoNgay) { nho = new Map(); nhoNgay = h; } if (!nho.has(k)) nho.set(k, f()); return nho.get(k); };
 
 const MAY = 'dhbh/';
@@ -138,7 +138,7 @@ const chuaSoVi = k => k.kieu === 'ngay' && k.dodang.length ? 'Sổ nạp lúc ' 
 
 /* ---------- Mảnh giao diện dùng lại ---------- */
 const ngayChon = (n, them = '') => `<div class="ngaychon"><button data-lam="lui" aria-label="Lùi một ngày">${ic('trai')}</button><label>${thu(n)}, ${ngan(n)}<input type="date" id="chonngay" value="${n}" max="${homNay()}" aria-label="Chọn ngày"></label><button data-lam="toi" aria-label="Tới một ngày" ${n >= homNay() ? 'disabled' : ''}>${ic('phai')}</button>${them}</div>`;
-const nutChon = (ten, dang, ds) => `<div class="chon" role="group" aria-label="${ten}">${ds.map(([k, t]) => `<button data-lam="chon" data-k="${ten}" data-v="${k}" aria-pressed="${k === dang}">${t}</button>`).join('')}</div>`;
+const nutChon = (ten, dang, ds) => `<div class="chon" role="group" aria-label="${{ ky: 'Kỳ xem', xep: 'Cách xếp', kieu: 'Cách xem', tuan: 'Xem theo', tdo: 'Đo bằng', loc: 'Lọc việc' }[ten] || ten}">${ds.map(([k, t]) => `<button data-lam="chon" data-k="${ten}" data-v="${k}" aria-pressed="${k === dang}">${t}</button>`).join('')}</div>`;
 const cotNgay = (n) => {
   const moi = moiNhat(), cuoi = moi && n <= moi && T.cachNgay(n, moi) < 14 ? moi : n, ds = T.chuoiNgay(T.luiNgay(cuoi, -13), cuoi), so = T.luiNgay(n, -7), v = ds.map(x => D.ngay.has(x) ? kgCua(x) : null), max = Math.max(...v.map(x => x || 0), 1);
   return `<div class="cot" role="group" aria-label="Số kg bán ra 14 ngày, chạm một cột để xem ngày đó">${ds.map((x, i) => { const on = x === n, s = x === so, co = v[i] !== null; return `<button data-lam="ngay" data-n="${x}" class="${on ? 'on' : s ? 'so' : ''} ${co ? D.ngay.get(x).dodang ? 'nua' : '' : 'trong'}" title="${thu(x)} ${ngan(x)}: ${co ? sl(v[i]) + ' kg' : 'chưa có sổ'}" aria-label="${thu(x)} ${ngan(x)}, ${co ? sl(v[i]) + ' kg' : 'chưa có sổ'}" ${on ? 'aria-current="date"' : ''}>${(on || s) && co ? `<b style="--c:${cao3(v, i, max, .82)}">${v[i] >= 1e4 ? f1.format(v[i] / 1000) + ' tấn' : sl(v[i])}</b>` : ''}<i style="--h:${co ? (v[i] / max * .82).toFixed(3) : 0}"></i><u>${+x.slice(8)}</u></button>`; }).join('')}</div>`;
@@ -216,7 +216,7 @@ function veTuan(n) {
   ${ds.length > top.length ? `<button class="them" data-lam="mo" data-k="tuan">Xem đủ ${ds.length} dòng</button>` : ''}<p class="mo nho" style="margin-top:8px">Tuần tính từ thứ Hai. ${b ? (du ? '' : 'Chênh so đúng những ngày đã có sổ trong tuần. ') + `Đỏ là giảm, xanh là tăng từ ${NG().giam}% trở lên. Xếp theo tuần cao hơn trong hai tuần. ` : ''}${do_ === 'sl' ? (theo === 'mat' ? 'Thùng đã quy về hộp, gói hoặc kg. ' : 'Số lượng quy về kg. ') + 'Không gồm hàng tặng và ký gửi.' : 'Không gồm ký gửi.' + (dat && b ? ' Đạt target tính theo số ngày đã có sổ.' : '')}</p></section>`;
 }
 function veDsHang(k) {
-  const q = khongDau(S.tim.trim()), ds = k.sl.filter(x => (x.ban || x.kyGui || x.tang || x.truoc) && (!q || khongDau(x.mat + ' ' + x.nhom + ' ' + Object.keys(x.kenh).join(' ')).includes(q)));
+  const q = khongDau(S.tim.trim()), ds = k.sl.filter(x => (x.ban || x.kyGui || x.tang || x.truoc) && (!q || khongDau(x.mat + ' ' + x.nhom + ' ' + Object.keys(x.kenh).join(' ') + NGU.tim(x.mat) + NGU.tim(x.nhom)).includes(q)));
   if (!ds.length) return '<p class="mo">Không có mặt hàng nào khớp.</p>';
   if (S.kieu === 'bang') {
     const h = k.he.filter(x => x.ds > 0).sort((a, b) => a.kyGui - b.kyGui || b.ds - a.ds).map(x => x.ten), top = ds.slice(0, S.mo.bang ? 200 : 25);

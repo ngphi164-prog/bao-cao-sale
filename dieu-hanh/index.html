@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Điều hành bán hàng</title>
-<meta name="claude:search" content="Bảng điều hành bán hàng mỗi ngày cho người quản lý kinh doanh trái cây nhập khẩu. Nạp sổ chi tiết bán hàng để xem số lượng bán ra, top 3 mặt hàng chạy nhất, việc cần làm tiếp theo, cảnh báo tồn kho, lô hàng, bán dưới giá vốn, và nhịp target của đội sale. Nền trắng, dải xanh lá đậm, năm trang có thanh chuyển ở cạnh dưới. Tên gọi khác: dashboard bán hàng, bảng số ngày, trợ lý giám đốc kinh doanh.">
+<meta name="claude:search" content="Bảng điều hành bán hàng mỗi ngày cho người quản lý kinh doanh trái cây nhập khẩu. Nạp sổ chi tiết bán hàng để xem số lượng bán ra, top 3 mặt hàng chạy nhất, việc cần làm tiếp theo, cảnh báo tồn kho, lô hàng, bán dưới giá vốn, và nhịp target của đội sale. Có nút chuyển tiếng Việt và tiếng Anh. Nền trắng, dải xanh lá đậm, năm trang có thanh chuyển ở cạnh dưới. Tên gọi khác: dashboard bán hàng, bảng số ngày, trợ lý giám đốc kinh doanh.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
@@ -54,7 +54,7 @@ a{color:var(--la2)}
 .hanh{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}@media(max-width:420px){.hanh .nut{padding-inline:15px;gap:6px}}
 .chon{display:inline-flex;background:var(--nen2);border-radius:22px;padding:3px;gap:2px}.chon button{min-height:38px;padding:0 13px;border-radius:19px;font-size:14px;font-weight:500;color:var(--mo);white-space:nowrap}
 .chon button[aria-pressed=true]{background:var(--la2);color:light-dark(#fff,#0b2416);font-weight:600}
-.bang .chon{background:#ffffff1c}.bang .chon button{color:#d9e8da}.bang .chon button[aria-pressed=true]{background:#fff;color:#13231a}
+:is(.bang,#dau) .chon{background:#ffffff1c}:is(.bang,#dau) .chon button{color:#d9e8da}:is(.bang,#dau) .chon button[aria-pressed=true]{background:#fff;color:#13231a}#ngu button{padding:0 10px}@media(min-width:900px) and (max-width:1120px){#thanh .ic{display:none}#thanh a{padding:0 10px}#ten{font-size:20px;white-space:nowrap}}@media(max-width:380px){#ten{font-size:19px}}
 
 /* cột 14 ngày */
 .cot{display:flex;align-items:stretch;gap:3px;height:158px;margin-top:20px}
@@ -180,6 +180,7 @@ input:not([type=date]),select,textarea,.o input[type=date]{width:100%;min-height
     <a href="#canh-bao"><svg class="ic" aria-hidden="true"><use href="#i-canh"/></svg><span>Cảnh báo</span></a>
     <a href="#hieu-qua"><svg class="ic" aria-hidden="true"><use href="#i-hieu"/></svg><span>Hiệu quả</span></a>
   </nav>
+  <div id="ngu" class="chon" role="group" aria-label="Ngôn ngữ"><button data-v="vi" lang="vi" aria-label="Tiếng Việt" aria-pressed="true">VI</button><button data-v="en" lang="en" aria-label="English" aria-pressed="false">EN</button></div>
   <button id="nutdl" data-lam="hop" data-hop="dulieu"><svg class="ic" aria-hidden="true"><use href="#i-kho"/></svg>Dữ liệu</button>
 </div></header>
 <main id="trang"><section class="bang"><div class="rong"><h1>Đang mở kho dữ liệu…</h1><p>Lần đầu mở có thể mất vài giây.</p></div></section></main>
@@ -187,6 +188,7 @@ input:not([type=date]),select,textarea,.o input[type=date]{width:100%;min-height
 <div id="tin" role="status" aria-live="polite"></div>
 <input type="file" id="chonfile" multiple accept=".xlsx,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json" hidden>
 <script src="tinhso.js"></script>
+<script src="ngu.js"></script>
 <script src="app.js"></script>
 <script src="hop.js"></script>
 </body>
