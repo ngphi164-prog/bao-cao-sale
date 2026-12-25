@@ -302,10 +302,14 @@ function banMoiNgay(q, n) {
   return `<section class="cach"><div class="dautm"><h2>Bán mỗi ngày</h2><span class="mo">${kg ? 'kg' : 'thùng'}</span></div><div class="scroll"><table class="khot"><thead><tr><th class="name">Mặt hàng</th><th>${ds.length} ngày</th>${[...cot].reverse().map(m => `<th>${THN[T.thuCua(m.x.den)]}<br>${banNgay(m.x)}</th>`).join('')}</tr></thead><tbody>${hang.map(h => `<tr class="nhomk"><td class="name">${hinh(h.nhom)}${esc(h.nhom)}</td>${cong(h.nhom)}${[...cot].reverse().map(m => o(m, h.nhom)).join('')}</tr>${h.ds.map(k => `<tr><td class="name">${esc(tenGon({ nhom: h.nhom, ten: k }))}</td>${cong(k)}${[...cot].reverse().map(m => o(m, k)).join('')}</tr>`).join('')}`).join('')}</tbody></table></div></section>`;
 }
 /* Cùng một ngày: kho xuất bao nhiêu kg và sổ Misa ghi bán bao nhiêu kg, kể cả hàng tặng, không kể ký gửi. */
+/* Kg kho xuất đặt cạnh kg Misa ghi, theo nhóm. lech = chênh từ 100 kg và hơn 30%. */
+function khoMisa(x, g) {
+  const m = {}; for (const d of T.chuoiNgay(x.tu, x.den)) { if (!x.tinhBan || !D.ngay.has(d)) return []; for (const o of gopMot(d)) if (o.kenh !== 'Ký gửi') m[o.nhom] = (m[o.nhom] || 0) + o.kgq; }
+  return KH.CHINH.map(k => { const a = g.chinh.find(y => y.nhom === k)?.kgBan || 0, b = m[k] || 0, c = a - b; return { nhom: k, a, b, c, lech: Math.abs(c) >= 100 && Math.abs(c) > .3 * Math.max(a, b) }; }).filter(r => r.a || r.b);
+}
 function soMisa(x, g) {
   const ds = T.chuoiNgay(x.tu, x.den); if (!x.tinhBan || !ds.every(d => D.ngay.has(d))) return x.tinhBan ? `<section class="cach"><div class="dautm"><h2>So với sổ Misa</h2></div><p class="mo">Nạp sổ Misa ngày ${banNgay(x)} để so lượng kho xuất với lượng ghi bán.</p></section>` : '';
-  const m = {}; for (const d of ds) for (const o of gopMot(d)) if (o.kenh !== 'Ký gửi') m[o.nhom] = (m[o.nhom] || 0) + o.kgq;
-  return `<section class="cach"><div class="dautm"><h2>So với sổ Misa ngày ${banNgay(x)}</h2></div><div class="scroll"><table><thead><tr><th class="name">Kg</th><th>Kho xuất</th><th>Misa ghi</th><th>Chênh</th></tr></thead><tbody>${KH.CHINH.map(k => { const a = g.chinh.find(y => y.nhom === k)?.kgBan || 0, b = m[k] || 0, c = a - b; return a || b ? `<tr><td class="name">${esc(k)}</td><td>${tru(sl(a))}</td><td>${tru(sl(b))}</td><td class="${Math.abs(c) >= 100 && Math.abs(c) > .3 * Math.max(a, b) ? 'vang' : ''}">${Math.abs(c) < .5 ? '0' : (c > 0 ? '+' : '−') + sl(Math.abs(c))}</td></tr>` : ''; }).join('')}</tbody></table></div><p class="mo nho" style="margin-top:8px">${ds.some(d => D.ngay.get(d).dodang) ? 'Sổ Misa ngày này chưa đủ đơn. ' : ''}Misa gồm hàng tặng, không gồm ký gửi. Chênh nhiều thì hỏi kho hàng đi đâu: giao mà hoá đơn ghi ngày khác, gửi miền Bắc hay mang đi đóng gói.</p></section>`;
+  return `<section class="cach"><div class="dautm"><h2>So với sổ Misa ngày ${banNgay(x)}</h2></div><div class="scroll"><table><thead><tr><th class="name">Kg</th><th>Kho xuất</th><th>Misa ghi</th><th>Chênh</th></tr></thead><tbody>${khoMisa(x, g).map(r => `<tr><td class="name">${esc(r.nhom)}</td><td>${tru(sl(r.a))}</td><td>${tru(sl(r.b))}</td><td class="${r.lech ? 'vang' : ''}">${Math.abs(r.c) < .5 ? '0' : (r.c > 0 ? '+' : '−') + sl(Math.abs(r.c))}</td></tr>`).join('')}</tbody></table></div><p class="mo nho" style="margin-top:8px">${ds.some(d => D.ngay.get(d).dodang) ? 'Sổ Misa ngày này chưa đủ đơn. ' : ''}Misa gồm hàng tặng, không gồm ký gửi. Chênh nhiều thì hỏi kho hàng đi đâu: giao mà hoá đơn ghi ngày khác, gửi miền Bắc hay mang đi đóng gói.</p></section>`;
 }
 function loGan(n, q) {
   const ds = hanKho(n); if (!ds.length) return ''; const mo_ = S.mo.lohan, so = q.soNgay, ngayTon = KH.CHINH.filter(k => so[k]).map(k => k + ' ' + so[k]).join(', ');
@@ -346,7 +350,7 @@ function veCanhBao() {
 }
 
 /* ---------- Trang 5: Hiệu quả ---------- */
-const BUOC = [['so', 'Nạp sổ bán hàng hôm qua', 'Sáng'], ['ton', 'Nạp file tồn của ba kho', 'Sáng'], ['canh', 'Đọc cảnh báo đỏ, chốt việc cần làm', 'Sáng'], ['giao', 'Gửi việc cho từng sale', 'Sáng'], ['chot', 'Nạp sổ hôm nay, gửi báo cáo ngày', 'Cuối ngày']];
+const BUOC = [['so', 'Nạp sổ bán hàng hôm qua', 'Trước 9 giờ'], ['ton', 'Nạp file tồn của ba kho', 'Trước 9 giờ'], ['tong', 'Gửi báo cáo tổng thể', '9 giờ'], ['canh', 'Đọc cảnh báo đỏ, chốt việc cần làm', 'Sáng'], ['giao', 'Gửi việc cho từng sale', 'Sáng'], ['chot', 'Nạp sổ hôm nay, gửi báo cáo ngày', 'Cuối ngày']];
 function nhipViec() {
   const hn = homNay(), tay = D.nhip.get(hn)?.xong || {}, qua = T.luiNgay(hn, -1), tu = { so: D.ngay.has(qua) && !D.ngay.get(qua).tam, ton: tonDung().some(t => t.ngay === hn), chot: D.ngay.has(hn) && !D.ngay.get(hn).dodang };
   return BUOC.map(([id, ten, luc]) => ({ id, ten, luc, tu: !!tu[id], xong: !!tu[id] || !!tay[id] }));
@@ -387,5 +391,5 @@ let henTin = 0;
 /* Thông báo phải nằm trong hộp thoại khi hộp đang mở, nếu không nút Hoàn tác bị lớp phủ che. */
 const datTin = () => { const h = $('#hop'); (h.open ? h : document.body).append($('#tin')); };
 function tin(chu, nut, lam) { const t = $('#tin'); t.innerHTML = `<div><span>${esc(chu)}</span>${nut ? `<button>${esc(nut)}</button>` : ''}</div>`; if (nut) $('button', t).onclick = () => { t.innerHTML = ''; lam(); }; t.onclick = e => { if (!e.target.closest('button')) t.innerHTML = ''; }; datTin(); clearTimeout(henTin); henTin = setTimeout(() => t.innerHTML = '', nut ? 9000 : 5000); }
-window.DH = { doi_: doi, khoKQ, hanKho, nhipNhom, banNgay, tenGon, gioPhut, T, KH, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, hinh, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, BUOC, $, $$, THN, muc };
+window.DH = { doi_: doi, khoKQ, hanKho, nhipNhom, banNgay, khoMisa, tenGon, gioPhut, T, KH, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, hinh, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, BUOC, $, $$, THN, muc };
 }
