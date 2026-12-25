@@ -477,7 +477,7 @@ const duNgay = ngays => { const d = ngays.filter(x => !x.dodang); return d.lengt
 function phuTon(ton, ngays, C, ng) {
   const du = duNgay(ngays), sb = du.length ? sucBan(du, du.reduce((a, d) => d.ngay > a ? d.ngay : a, ''), 7, C) : null, m = {};
   for (const t of ton) {
-    const kg = t.sl * (t.kgDv || 0), x = m[t.nhom] ||= { nhom: t.nhom, kg: 0, ngay: t.ngay, mat: [], thieuKg: 0 };
+    const kg = t.sl * (t.kgDv || 0), x = m[t.nhom] ||= { nhom: t.nhom, kg: 0, ngay: t.ngay, mat: [], thieuKg: 0, noi: t.noi || '' };
     x.kg += kg; if (!t.kgDv && t.sl) x.thieuKg++; if (t.ngay < x.ngay) x.ngay = t.ngay;
     const b = sb ? sb.mat[gonTen(t.ten).toLowerCase()] || 0 : 0; x.mat.push({ ...t, kg, ban: b, du: b > 0 ? kg / b : null });
   }
@@ -486,21 +486,30 @@ function phuTon(ton, ngays, C, ng) {
 }
 
 /* Cảnh báo cho giám đốc. muc: 'do' xử lý ngay, 'vang' cần xem, 'xanh' theo dõi. Luôn tính đến ngày sổ mới nhất (den). */
-function canhBao({ ngays, den, homNay, C, ton, lo, loi, giaban, ng }) {
+function canhBao({ ngays, den, homNay, C, ton, lo, loi, giaban, ng, han = [] }) {
   const ra = [], cua = (a, b) => ngays.filter(d => d.ngay >= a && d.ngay <= b), them = x => ra.push({ tien: 0, ...x, sale: x.sale || (x.ht ? C.sale(x.ht) : '') });
   const giam = (ng.giam || 30) / 100, nguongLai = (ng.lai || 10) / 100;
   const du = duNgay(ngays), denDu = du.reduce((a, d) => !a || d.ngay > a ? d.ngay : a, null), giua = ngays.filter(d => d.dodang && d.ngay > denDu);
   const cuaDu = (a, b) => du.filter(d => d.ngay >= a && d.ngay <= b);
 
+  // lô sắp tới hạn tồn mà sức bán hiện tại không kịp; mỗi nhóm chỉ báo lô gần hạn nhất
+  const coHan = new Set();
+  for (const x of han) if (x.con <= 7 && x.du > Math.max(20, x.kg * .05) && !coHan.has(x.nhom)) {
+    coHan.add(x.nhom); const thung = k => so0(x.kg ? k / x.kg * x.thung : 0) + ' thùng';
+    them({ khoa: 'han-' + x.nhom + '-' + x.han, loai: 'ton', muc: x.con <= 3 || x.du > x.kg / 2 ? 'do' : 'vang', tien: x.du, ten: x.nhom + ' còn ' + thung(x.kg) + (x.con ? ', hạn tồn ' : ', đã quá hạn tồn ') + ngan(x.han),
+      ct: (x.con ? 'Bán ' + so0(x.suc) + ' kg mỗi ngày thì tới hạn còn dư khoảng ' + thung(x.du) + '.' : 'Kiểm chất lượng rồi quyết định đẩy hay bỏ.') + ' Nhiều nhất là ' + x.lo.slice(0, 2).map(l => so0(l.tong) + ' thùng ' + l.ten).join(' và ') + '.', hang: x.nhom, viec: 'Đẩy ' + thung(x.kg) + ' ' + x.nhom + ' trước ' + ngan(x.han) });
+  }
+
   // hàng tồn
-  const phu = phuTon(ton, ngays, C, ng);
+  const phu = phuTon(ton, ngays, C, ng); let fileCu = 0;
   for (const x of phu) {
-    const cu = cachNgay(x.ngay, homNay), kg = so0(x.kg) + ' kg';
-    if (!den || !x.soNgay) { /* chưa có sổ thì chưa tính được sức bán */ }
+    const cu = cachNgay(x.ngay, homNay), kg = so0(x.kg) + ' kg' + (x.noi ? ' ở ' + x.noi : '');
+    if (!den || !x.soNgay || coHan.has(x.nhom)) { /* chưa có sổ thì chưa tính được sức bán */ }
     else if (x.du === null && x.kg > 0) them({ khoa: 'ton-' + x.nhom, loai: 'ton', muc: 'do', ten: x.nhom + ' tồn ' + kg + ', 7 ngày qua không bán được', ct: 'Kiểm hàng thực tế trước khi chào tiếp.', hang: x.nhom, viec: 'Kiểm và đẩy tồn ' + x.nhom + ' (' + kg + ')' });
     else if (x.max && x.du > x.max) them({ khoa: 'ton-' + x.nhom, loai: 'ton', muc: x.du > x.max * 1.5 ? 'do' : 'vang', tien: x.kg, ten: x.nhom + ' tồn đủ bán ' + so1(x.du) + ' ngày, ngưỡng ' + x.max + ' ngày', ct: 'Tồn ' + kg + ', đang bán ' + so0(x.ban) + ' kg mỗi ngày. Dư khoảng ' + so0(x.kg - x.max * x.ban) + ' kg.', hang: x.nhom, viec: 'Đẩy ' + so0(x.kg - x.max * x.ban) + ' kg ' + x.nhom + ' đang dư' });
     else if (x.du < 1) them({ khoa: 'het-' + x.nhom, loai: 'ton', muc: 'vang', ten: x.nhom + ' sắp hết: chỉ đủ bán ' + so1(x.du) + ' ngày', ct: 'Tồn ' + kg + ', đang bán ' + so0(x.ban) + ' kg mỗi ngày.', hang: x.nhom, viec: 'Bổ sung ' + x.nhom + ' hoặc báo kênh giảm đơn' });
-    if (cu > (ng.tonCu || 2)) them({ khoa: 'toncu-' + x.nhom, loai: 'dulieu', muc: 'xanh', ten: 'Số tồn ' + x.nhom + ' đã ' + cu + ' ngày chưa cập nhật', ct: 'Kiểm ngày ' + ngan(x.ngay) + '. Cảnh báo tồn phía trên có thể đã lệch.', viec: 'Cập nhật tồn ' + x.nhom });
+    if (cu > (ng.tonCu || 2) && x.noi) { if (!fileCu++) them({ khoa: 'toncu-kho', loai: 'dulieu', muc: 'xanh', ten: 'File ' + x.noi + ' đã ' + cu + ' ngày chưa nạp', ct: 'Bản mới nhất là sáng ' + ngan(x.ngay) + '. Số tồn và số bán mỗi ngày đang thiếu.', viec: 'Nạp file tồn của ba kho' }); }
+    else if (cu > (ng.tonCu || 2)) them({ khoa: 'toncu-' + x.nhom, loai: 'dulieu', muc: 'xanh', ten: 'Số tồn ' + x.nhom + ' đã ' + cu + ' ngày chưa cập nhật', ct: 'Kiểm ngày ' + ngan(x.ngay) + '. Cảnh báo tồn phía trên có thể đã lệch.', viec: 'Cập nhật tồn ' + x.nhom });
   }
 
   // lô hàng sắp về

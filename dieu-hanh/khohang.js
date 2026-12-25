@@ -1,0 +1,208 @@
+/* Tồn kho ba nơi: đọc file kiểm kê mỗi sáng của kho giao hàng và bảng xuất nhập tồn của các kho lạnh, gộp theo mã hàng
+   rồi tính mỗi ngày bán được bao nhiêu. Chạy trong app và bằng node, không chứa dữ liệu công ty, tên kho nằm trong cấu hình riêng.
+
+   Kho lạnh xuất sang kho giao hàng là chuyển kho, chưa phải bán. Bán = kho giao hàng xuất + phần kho lạnh xuất mà không thấy vào kho giao hàng.
+   Kho kiểm lúc 8 giờ sáng: tồn là số lúc đó, nhập và xuất tính từ 8 giờ sáng hôm trước. */
+(function (g) {
+'use strict';
+const T = typeof module !== 'undefined' && module.exports ? require('./tinhso.js') : g.TinhSo;
+const { sach, so, iso, ngayCua, luiNgay, cachNgay, tron } = T;
+const KHO = [], LANH = [], CHINH = ['Nho mẫu đơn', 'Dâu tây', 'Lê', 'Hồng giòn', 'Nấm']; let GIAO = '';
+/* Tên kho lấy từ cfg/kho: { chinh: tên kho giao hàng, lanh: [tên các kho lạnh] }. */
+function dungKho(c) { GIAO = c?.chinh || 'chính'; LANH.splice(0, 9, ...(c?.lanh?.length ? c.lanh : ['lạnh 1', 'lạnh 2'])); KHO.splice(0, 9, GIAO, ...LANH); }
+dungKho();
+const khong = () => Object.fromEntries(KHO.map(k => [k, 0]));
+const ngan = n => +n.slice(8) + '.' + +n.slice(5, 7), f0 = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+
+/* ---------- 1. Tên hàng: kho giao hàng ghi tiếng Anh, kho lạnh ghi tiếng Việt ---------- */
+const BOQUA = /hàng mẫu|khay mẫu|lê mẫu|mẫu thực phẩm|sample|cost\s*\(/i;
+const LOAI = [[/shine\s*muscat|mẫu đơn/i, 'Nho mẫu đơn'], [/strawberr|^dâu/i, 'Dâu tây'], [/persimmon|hồng giòn/i, 'Hồng giòn'], [/mushroom|shimeji|enoki|shiitake|^nấm/i, 'Nấm'],
+  [/blueberr|việt quất/i, 'Việt quất'], [/cherry/i, 'Cherry'], [/pear|^lê(?!\p{L})/iu, 'Lê'], [/bưởi|grape\s*fruit|mandarin|kumquat|orange|lemon|^(?:cam|quýt|chanh)(?!\p{L})/iu, 'Cam quýt chanh'],
+  [/nước ép|soup|rice|gạo|kim chi|kiwi|đào/i, 'Khác'], [/apple|^táo/i, 'Táo'], [/grape|^nho/i, 'Nho khác'], [/gin[sg]+eng|sâm/i, 'Sâm']];
+const NAM = [[/golden|kim châm vàng/i, 'Nấm kim châm vàng', 5.1], [/enoki|kim châm/i, 'Nấm kim châm', 5], [/baby/i, 'Nấm đùi gà baby', 6], [/king oyster|đùi gà/i, 'Nấm đùi gà', 4], [/brown|nâu/i, 'Nấm nâu', 3],
+  [/white|trắng/i, 'Nấm trắng', 3], [/shiitake|đông cô/i, 'Nấm đông cô', 3.5], [/matt|nấm sò/i, 'Nấm sò', 3.2], [/button|nấm mỡ/i, 'Nấm mỡ', 0]];
+const thuc = s => parseFloat(s.replace(',', '.')), kgChu = k => String(k).replace('.', ',') + 'kg';
+/* { nhom, ten, kg: kg mỗi thùng, goi: số hộp hoặc gói mỗi thùng nếu biết }. null = không phải hàng bán (hàng mẫu, dòng chi phí). */
+function maHang(goc) {
+  const s = sach(goc).replace(/\s+/g, ' '); if (!s || BOQUA.test(s)) return null;
+  const nhom = (LOAI.find(([re]) => re.test(s)) || [0, 'Khác'])[1], co = /(?:size\s*|(?<![\p{L}\d])S)(\d{2,3})(?!\d)/iu.exec(s)?.[1];
+  let kg = 0, goi = 0, ten = s, m = /(\d+(?:[.,]\d+)?)\s*(kg|gr?)\s*[*x×]\s*(\d+)\s*gói/i.exec(s);
+  const g_ = +(/(\d+)\s*gr?(?![\p{L}\d])/iu.exec(s)?.[1] || 0);
+  if (m) { goi = +m[3]; kg = tron(thuc(m[1]) * (m[2].toLowerCase() === 'kg' ? 1 : .001) * goi, 3); }
+  else { m = /(\d+(?:[.,]\d+)?)\s*kg/i.exec(s); if (m) kg = thuc(m[1]); if (kg && g_) { const n = kg * 1000 / g_; if (Math.abs(n - Math.round(n)) < .03 * n && Math.round(n) > 1 && Math.abs(n - Math.round(n)) < .2) goi = Math.round(n); } }
+  if (nhom === 'Nho mẫu đơn') { const ch = /(\d+)\s*(?:chùm|bunch)/i.exec(s); if (!kg) kg = g_ / 1000; ten = 'Nho mẫu đơn ' + (kg >= 1 ? kgChu(kg) : g_ + 'g') + (ch ? ', ' + ch[1] + ' chùm' : ''); }
+  else if (nhom === 'Dâu tây') { if (g_) { ten = 'Dâu ' + g_ + 'g'; if (!kg) { kg = { 330: 1.32, 250: 2 }[g_] || 0; goi = { 330: 4, 250: 8 }[g_] || 0; } } }
+  else if (nhom === 'Lê') { if (co && /singo|hàn quốc|(?<!\p{L})kr(?!\p{L})/iu.test(s) && !/(?<!\p{L})tq(?!\p{L})|xanh/iu.test(s)) { ten = 'Lê size ' + co; kg ||= 15; } }
+  else if (nhom === 'Hồng giòn') { const c = /size\s*(\d?[SMLD])(?!\p{L})/iu.exec(s); if (c) ten = 'Hồng size ' + c[1].toUpperCase(); kg ||= 10; }
+  else if (nhom === 'Nấm') { const n = NAM.find(([re]) => re.test(s)); if (n) { ten = n[1] + (n[1] === 'Nấm kim châm' && g_ ? ' ' + g_ + 'g' : n[1] === 'Nấm đùi gà baby' && kg === 4 ? ' 4kg' : ''); kg ||= n[2]; } }
+  else if (nhom === 'Táo') { if (/kr apple|táo hàn/i.test(s)) ten = 'Táo Hàn Quốc'; else if (/gala|poland/i.test(s)) { const n = /(?<!\p{L})pl(?!\p{L})|poland|ba lan/iu.test(s) ? 'Ba Lan' : /(?<!\p{L})usa?(?!\p{L})|mỹ/iu.test(s) ? 'Mỹ' : ''; if (n && co) { ten = 'Táo Gala ' + n + ' size ' + co; kg ||= 18; } } }
+  if (!kg && g_) kg = g_ / 1000;
+  return { nhom, ten, kg, goi };
+}
+/* Cùng họ thì hàng kho lạnh xuất ghép được với hàng kho giao hàng nhận: kho này ghi chung nho 2 chùm và 3 chùm vào một dòng. */
+const hoCua = ten => ten.startsWith('Nho mẫu đơn') ? ten.split(',').slice(0, /\d,\d+kg/.test(ten) ? 2 : 1).join(',') : ten;
+
+/* ---------- 2. Đọc file ---------- */
+const ngayLo = (v, he) => { const n = ngayCua(v, he); if (n) return n; const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2})(?!\d)/.exec(sach(v)); return m ? iso(2000 + +m[3], +m[2], +m[1]) : null; };
+const THANG = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+/* Một dòng lưu: [nhóm, tên, kg, gói, lô, hạn, đầu, nhập, xuất, cuối, nguồn, cờ]. Cờ 1: file để trống số cuối. */
+const DONG = r => ({ nhom: r[0], ten: r[1], kg: r[2], goi: r[3], lo: r[4], han: r[5], dau: r[6], nhap: r[7], xuat: r[8], cuoi: r[9], nguon: r[10], co: r[11], thuc: r[12] });
+
+/* File kiểm kê mỗi ngày của kho giao hàng: mỗi dòng một lô, cột Inventory, In, Out, Closing. */
+function docGiao(s) {
+  const h = s.dong.findIndex((r, i) => i < 15 && r.some(x => /^name of product/i.test(sach(x))) && r.some(x => /^closing/i.test(sach(x)))); if (h < 0) return null;
+  const H = s.dong[h].map(sach), P = (s.dong[h + 1] || []).map(sach), cot = re => H.findIndex(x => re.test(x)), sau = (tu, re) => { for (let i = tu; tu >= 0 && i < tu + 6; i++) if (re.test(P[i] || '')) return i; return -1; };
+  const iTen = cot(/^name of product/i), iLo = cot(/^input date/i), iMax = cot(/^max/i), iDau = cot(/^(inventory|opening)/i), iNhap = cot(/^in$/i), iOut = cot(/^out$/i), iXuat = sau(iOut, /^total/i), iCuoi = sau(cot(/^closing/i), /^total/i), iThuc = sau(cot(/^closing/i), /^actual/i);
+  if ([iDau, iNhap, iXuat, iCuoi].some(i => i < 0)) throw new Error('File kho ' + GIAO + ' thiếu cột Inventory, In, Out hoặc Closing.');
+  let ngay = null, tu = null;
+  for (const r of s.dong.slice(0, h)) for (const x of r) { const c = sach(x), m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(c); if (!m || ngay) continue; ngay = iso(+m[3], +m[2], +m[1]);
+    const k = /([A-Z]{3})[A-Z]*\s*(\d{1,2})\s*[~–-]/i.exec(c), t = k ? THANG.indexOf(k[1].toUpperCase()) : -1; if (t >= 0) { const a = iso(+m[3] - (t === 11 && +m[2] === 1 ? 1 : 0), t + 1, +k[2]), c_ = cachNgay(a, ngay); if (c_ >= 1 && c_ <= 7) tu = a; } }
+  if (!ngay) throw new Error('File kho ' + GIAO + ' không ghi ngày kiểm kê ở đầu bảng.');
+  const d = [], tong = []; let muc = '';
+  for (const r of s.dong.slice(h + 1)) {
+    const goc = sach(r[iTen]); if (!goc) continue;
+    if (/^total/i.test(goc)) { tong.push(so(r[iDau]), so(r[iNhap]), so(r[iXuat]), so(r[iCuoi])); break; }
+    if (typeof r[0] !== 'number') { if (r.slice(iTen + 1).every(x => x == null)) muc = /^(estore|for )/i.test(goc) ? goc : ''; continue; }
+    const i = goc.lastIndexOf(' - '), duoi = i > 0 ? goc.slice(i + 3) : '', nguon = duoi && !/\d\s*(kg|g|pcs?|box)/i.test(duoi) ? duoi : '', x = maHang(nguon ? goc.slice(0, i) : goc); if (!x) continue;
+    const lo = ngayLo(r[iLo], s.he1904), max = iMax < 0 ? 0 : so(r[iMax]), han = iMax < 0 ? null : ngayLo(r[iMax + 1], s.he1904) || (lo && max ? luiNgay(lo, max) : null);
+    const xuat = r[iXuat] == null ? so(r[iOut]) + (iXuat - iOut > 1 ? so(r[iOut + 1]) : 0) : so(r[iXuat]), trong = r[iCuoi] == null && r[iXuat] == null, dem = iThuc < 0 || r[iThuc] == null ? null : so(r[iThuc]);
+    const y = [x.nhom, x.ten, x.kg, x.goi, lo, han, so(r[iDau]), so(r[iNhap]), xuat, so(r[iCuoi]), [nguon, muc && !nguon.toUpperCase().includes(muc.toUpperCase()) ? muc : ''].filter(Boolean).join(', '), trong && so(r[iDau]) ? 1 : 0];
+    if (dem != null && !trong && dem !== y[9]) y.push(dem);
+    if (y[6] || y[7] || y[8] || y[9]) d.push(y);
+  }
+  if (!d.length) throw new Error('File kho ' + GIAO + ' không có dòng hàng nào.');
+  return { kho: GIAO, ngay: { [ngay]: { d, tong: tong.length ? tong : null, ...(tu && tu !== luiNgay(ngay, -1) ? { tu } : {}) } } };
+}
+
+/* Bảng của kho lạnh: mỗi ngày một khối cột, trong khối là nhập từng tàu, xuất từng tàu + Total, tồn từng tàu + Total. */
+const KHOI = /^\s*(\d{1,2})-(\d{1,2})-(\d{4})(?!\d)/;
+/* Cột xuất bắt đầu từ đâu: tổng các cột từ đó tới cột Total phải đúng bằng Total ở mọi dòng. doan = chỗ đoán theo số tàu của phần tồn. */
+function chiaCot(hang, dau, tx, doan) {
+  const co = hang.filter(([r]) => r[tx] != null && r.slice(dau, tx + 1).some(v => typeof v === 'number' && v)), dung = c => co.every(([r]) => { let t = 0; for (let i = c; i < tx; i++) t += so(r[i]); return Math.abs(t - so(r[tx])) < .001; });
+  if (dung(doan)) return doan; for (let k = 1; k <= tx - dau; k++) for (const c of [doan - k, doan + k]) if (c >= dau && c <= tx && dung(c)) return c; return doan;
+}
+function docNgang(s, tenFile) {
+  const iN = s.dong.findIndex((r, i) => i < 8 && r.some(x => typeof x === 'string' && KHOI.test(x))); if (iN < 0) return null;
+  const iV = s.dong.findIndex((r, i) => i > iN && i < iN + 6 && r.filter(x => /^total$/i.test(sach(x))).length), iTen = s.dong.slice(iN, iN + 4).map(r => r.findIndex(x => /^tên hàng/i.test(sach(x)))).find(i => i >= 0) ?? 2; if (iV < 0) return null;
+  const rong = Math.max(...s.dong.slice(iN, iV + 1).map(r => r.length)), dau = []; s.dong[iN].forEach((x, c) => { const m = typeof x === 'string' && KHOI.exec(x); if (m) dau.push([iso(+m[3], +m[2], +m[1]), c]); });
+  const V = s.dong[iV], laTong = c => /^total$/i.test(sach(V[c])), khoi = [];
+  for (const [i, [n, c]] of dau.entries()) { const cuoi = (dau[i + 1]?.[1] ?? rong) - 1, t = []; for (let k = c; k <= cuoi; k++) if (laTong(k)) t.push(k); const truoc = khoi[khoi.length - 1]; if (truoc && truoc.n === n && !truoc.t.length) { truoc.t = t; truoc.cuoi = cuoi; } else khoi.push({ n, c, cuoi, t }); }
+  const moi = khoi.filter(k => k.t.length).reduce((a, k) => k.n > a ? k.n : a, ''); if (!moi) return null;
+  const hang = [], tongD = s.dong.findIndex((r, i) => i > iV && r.slice(0, iTen + 1).some(x => /^(total|tổng)/i.test(sach(x))));
+  s.dong.forEach((r, i) => { if (i <= iV + 1 || i === tongD) return; const x = maHang(r[iTen]); if (x) hang.push([r, x]); });
+  const ngay = {};
+  for (const k of khoi) {
+    if (!k.t.length || cachNgay(k.n, moi) > 31) continue;
+    const td = k.t[k.t.length - 1], tx = k.t.length > 1 ? k.t[k.t.length - 2] : null, n = td - (tx ?? k.c - 1) - 1, dx = tx == null ? k.c : chiaCot(hang, k.c, tx, Math.max(k.c, tx - n)), o = ngay[k.n] ||= { m: new Map(), tong: null }, m = new Map();
+    const them = (r, x, tu, den, vt) => { for (let c = tu; c < den; c++) { const v = so(r[c]); if (!v) continue; const lo = ngayLo(V[c], s.he1904), kh = x.ten + '|' + lo, y = m.get(kh) || m.set(kh, [x.nhom, x.ten, x.kg, x.goi, lo, null, 0, 0, 0, 0, '', 0]).get(kh); y[vt] += v; } };
+    for (const [r, x] of hang) { if (tx != null) { them(r, x, k.c, dx, 7); them(r, x, dx, tx, 8); } them(r, x, (tx ?? k.c - 1) + 1, td, 9); }
+    /* Một ngày ghi hai khối thì cộng nhập xuất, tồn lấy khối sau. */
+    for (const [kh, y] of o.m) { const z = m.get(kh); if (z) { z[7] += y[7]; z[8] += y[8]; } else { y[9] = 0; m.set(kh, y); } } o.m = m;
+    const t = tongD < 0 ? null : s.dong[tongD]; if (t) o.tong = [so(t[td])];
+  }
+  /* Của kho nào: xem tên sheet, rồi chữ trong bảng, rồi tên file. */
+  const la = x => { const a = LANH.filter(k => new RegExp('(^|[^a-z])' + k + '([^a-z]|$)', 'i').test(x)); return a.length === 1 ? a[0] : null; }, kho = la(sach(s.ten)) || LANH.find(k => k.length > 3 && s.dong.some(r => r.slice(0, iTen + 1).some(x => typeof x === 'string' && la(x) === k))) || la(sach(tenFile));
+  const ra = {}; for (const n in ngay) { const d = [...ngay[n].m.values()]; for (const y of d) y[6] = y[9] + y[8] - y[7]; ra[n] = { d, tong: ngay[n].tong }; }
+  return { kho, moi, ngay: ra };
+}
+/* Đọc mọi sheet giống file kho, nên một file gộp cả ba kho cũng đọc được. File có sheet của năm cũ thì mỗi kho chỉ lấy sheet mới nhất. */
+function docKho(sheets, tenFile = '', homNay = '9999-12-31') {
+  const ra = new Map(); let la = ''; const bo = p => { for (const n in p.ngay) if (n > homNay) delete p.ngay[n]; return Object.keys(p.ngay).length; };
+  for (const s of sheets) { const p = docGiao(s) || docNgang(s, tenFile); if (!p) continue; const xa = Object.keys(p.ngay).sort().pop(); if (!bo(p)) throw new Error('File kho ghi ngày ' + ngan(xa) + ' ở tương lai. Kiểm tra lại ngày ở đầu bảng rồi nạp lại.'); const n = Object.keys(p.ngay).sort().pop(), c = ra.get(p.kho); if (!p.kho) { if (n > la) la = n; } else if (p.kho === GIAO && c) Object.assign(c.ngay, p.ngay); else if (!c || n > Object.keys(c.ngay).sort().pop()) ra.set(p.kho, p); }
+  if (la && ![...ra.values()].some(p => cachNgay(la, Object.keys(p.ngay).sort().pop()) > 31)) throw new Error('App chưa biết file này của kho nào. Đổi tên file cho có chữ ' + LANH.join(' hoặc ') + ' rồi nạp lại.');
+  return [...ra.values()].map(p => ({ kho: p.kho, ngay: p.ngay, moi: Object.keys(p.ngay).sort().pop() }));
+}
+/* Ghép phần vừa đọc vào sổ kho đang có (Map ngày -> mục). Trả về đúng những ngày có số thay đổi.
+   File cũ hơn file đã nạp thì không đè lên số mới hơn. Ghi vào từng phần: them = ngày mới, sua = ngày kho đã sửa số. */
+function ghepKho(cu, phan, luc) {
+  const moi = new Map(), y = x => JSON.stringify([x.d, x.tong || null, x.tu || null]);
+  for (const p of phan) { p.them = []; p.sua = []; for (const n in p.ngay) {
+    const goc = moi.get(n) || cu.get(n) || { ngay: n, k: {} }, x = goc.k?.[p.kho]; if (x && (y(x) === y(p.ngay[n]) || x.moi > p.moi)) continue;
+    (x ? p.sua : p.them).push(n); moi.set(n, { ...goc, ngay: n, luc, k: { ...goc.k, [p.kho]: { ...p.ngay[n], file: p.file || '', luc, moi: p.moi } } });
+  } }
+  return [...moi.values()].sort((a, b) => a.ngay < b.ngay ? -1 : 1);
+}
+/* Kể lại đã đọc được gì từ một file kho, sau khi ghép. */
+function keKho(p) {
+  const x = p.ngay[p.moi], cong = i => x.d.reduce((a, r) => a + r[i], 0), n = Object.keys(p.ngay).sort(), t = x.tong, w = v => f0.format(v), ra = [];
+  if (p.kho === GIAO) { ra.push('Kho ' + p.kho + ', kiểm sáng ' + ngan(p.moi) + ': còn ' + w(cong(9)) + ' thùng, xuất ' + w(cong(8)) + ' thùng.'); if (t) ra.push(Math.abs(t[3] - cong(9)) < .5 && Math.abs(t[2] - cong(8)) < .5 ? 'Tổng các dòng khớp dòng TOTAL của file.' : 'Dòng TOTAL của file ghi còn ' + w(t[3]) + ', xuất ' + w(t[2]) + ' thùng. Hỏi lại kho.'); }
+  else ra.push('Kho ' + p.kho + ', ' + n.length + ' ngày từ ' + ngan(n[0]) + ' đến ' + ngan(p.moi) + '. Sáng ' + ngan(p.moi) + ' còn ' + w(cong(9)) + ' thùng.');
+  if (!p.them.length && !p.sua.length) ra.push('Số không đổi so với lần nạp trước.'); else if (p.sua.length) ra.push('Kho đã sửa số của ngày ' + p.sua.slice(0, 6).map(ngan).join(', ') + (p.sua.length > 6 ? ' và ' + (p.sua.length - 6) + ' ngày khác' : '') + '.');
+  return ra;
+}
+
+/* ---------- 3. Tính ---------- */
+const gom = (ds, f) => { const m = new Map(); for (const r of ds || []) { const v = f(r); if (v) m.set(r.ten, (m.get(r.ten) || 0) + v); } return m; };
+/* Tính cho mọi ngày một lần. Mỗi ngày: từng mã còn bao nhiêu ở từng kho, bán bao nhiêu, phần nào chỉ là chuyển kho. */
+function tinhKho(ds) {
+  const n = ds.filter(d => d?.k && Object.keys(d.k).length).sort((a, b) => a.ngay < b.ngay ? -1 : 1), kho = n.map(d => Object.fromEntries(KHO.map(k => [k, d.k[k] ? d.k[k].d.map(DONG) : null])));
+  const vao = kho.map(x => gom(x[GIAO], r => r.nhap)), ra = kho.map(x => LANH.flatMap(k => [...gom(x[k], r => r.xuat)].map(([ten, sl]) => ({ ten, kho: k, sl })))), chuyen = n.map(() => []);
+  const ghep = (i, j, ok) => { for (const r of ra[j]) for (const [ten, q] of vao[i]) { if (r.sl <= 0 || q <= 0 || !ok(r.ten, ten)) continue; const s = Math.min(r.sl, q); r.sl -= s; vao[i].set(ten, q - s); chuyen[i].push({ kho: r.kho, tu: r.ten, den: ten, sl: s, lech: j - i }); } };
+  const cung = (a, b) => a === b, ho = (a, b) => hoCua(a) === hoCua(b), hai = (i, j) => { ghep(i, j, cung); ghep(i, j, ho); };
+  n.forEach((d, i) => { if (kho[i][GIAO]) hai(i, i); });
+  // xe đi trong đêm hoặc kho lạnh nghỉ Chủ nhật: hàng ra hôm trước, kho giao hàng ghi nhận hôm sau (và ngược lại)
+  n.forEach((d, i) => { if (kho[i][GIAO]) for (const j of [i - 1, i + 1]) if (kho[j]?.[GIAO] && Math.abs(cachNgay(n[i].ngay, n[j].ngay)) <= 2) hai(i, j); });
+  const soNgay = new Map(); for (const x of kho) for (const r of x[GIAO] || []) if (r.lo && r.han) { const k = cachNgay(r.lo, r.han); soNgay.set(r.ten, k); soNgay.set('|' + r.nhom, k); }
+  const theo = new Map();
+  n.forEach((d, i) => {
+    const m = new Map(), lo = new Map(), cu = {}, thieu = [], co4 = !!kho[i][GIAO];
+    const lay = r => m.get(r.ten) || m.set(r.ten, { ten: r.ten, nhom: r.nhom, kg: r.kg, goi: r.goi, ton: khong(), tong: 0, kgTon: 0, kgKho: khong(), dau: 0, ban: 0, kgBan: 0, thang: 0, moi: 0 }).get(r.ten);
+    for (const k of KHO) {
+      let ds_ = kho[i][k], cua = d.ngay; if (!ds_) for (let j = i - 1; j >= 0 && cachNgay(n[j].ngay, d.ngay) <= 3; j--) if (kho[j][k]) { ds_ = kho[j][k]; cua = n[j].ngay; break; }
+      if (!ds_) { thieu.push(k); continue; } const nay = cua === d.ngay; if (!nay) cu[k] = cua;
+      for (const r of ds_) {
+        const x = lay(r); x.ton[k] += r.cuoi; x.tong += r.cuoi; x.kgTon += r.cuoi * r.kg; x.kgKho[k] += r.cuoi * r.kg; if (!x.goi && r.goi) x.goi = r.goi; if (!x.kg) x.kg = r.kg; x.dau += nay ? r.co ? 0 : r.dau : r.cuoi;
+        if (nay && k === GIAO) { x.ban += r.xuat; x.kgBan += r.xuat * r.kg; } else if (nay) x.moi += r.nhap;
+        if (r.cuoi > 0) { const han = r.han || (r.lo && (soNgay.get(r.ten) ?? soNgay.get('|' + r.nhom)) ? luiNgay(r.lo, soNgay.get(r.ten) ?? soNgay.get('|' + r.nhom)) : null), kh = r.ten + '|' + r.lo, y = lo.get(kh) || lo.set(kh, { ten: r.ten, nhom: r.nhom, lo: r.lo, han, ton: {}, tong: 0, kg: 0 }).get(kh); y.ton[k] = (y.ton[k] || 0) + r.cuoi; y.tong += r.cuoi; y.kg += r.cuoi * r.kg; }
+      }
+    }
+    if (co4) { for (const r of ra[i]) if (r.sl) { const x = m.get(r.ten); x.thang += r.sl; x.ban += r.sl; x.kgBan += r.sl * x.kg; } for (const [ten, q] of vao[i]) if (q) m.get(ten).moi += q; }
+    const tu = d.k[GIAO]?.tu || luiNgay(d.ngay, -1), kq = { ngay: d.ngay, tu, den: luiNgay(d.ngay, -1), co: KHO.filter(k => kho[i][k]), cu, thieu, tinhBan: co4, ds: [...m.values()].filter(x => x.tong || x.ban || x.moi || x.dau), lo: [...lo.values()], chuyen: chuyen[i], file: Object.fromEntries(Object.entries(d.k).map(([k, x]) => [k, x.file || ''])) };
+    kq.soat = soat(d, kho[i], i ? { d: n[i - 1], kho: kho[i - 1] } : null, tu); theo.set(d.ngay, kq);
+  });
+  const ngay = n.map(d => d.ngay), coGiao = ngay.filter(x => theo.get(x).tinhBan);
+  return { soNgay: Object.fromEntries([...soNgay].filter(([k]) => k[0] === '|').map(([k, v]) => [k.slice(1), v])), ngay, theo, moi: ngay[ngay.length - 1] || null, coGiao, moiGiao: coGiao[coGiao.length - 1] || null };
+}
+/* Những chỗ số trong file không tự khớp, để hỏi lại kho. */
+function soat(d, kho, truoc, tu) {
+  const ra = [], lo = r => r.ten + (r.lo ? ', lô ' + ngan(r.lo) : '') + (r.nguon ? ' (' + r.nguon.replace(/\s*\((.*)\)/, ', $1') + ')' : ''), so_ = x => f0.format(x).replace('-', '−');
+  for (const r of kho[GIAO] || []) {
+    if (r.co) { ra.push(lo(r) + ': tồn đầu ' + so_(r.dau) + ' thùng, file ' + GIAO + ' để trống số xuất và số cuối.'); continue; }
+    if (r.xuat < 0) ra.push(lo(r) + ': ' + GIAO + ' ghi xuất ' + so_(r.xuat) + ' thùng, có thể là hàng trả về hoặc chỉnh số.');
+    if (r.dau + r.nhap - r.xuat !== r.cuoi) ra.push(lo(r) + ': đầu ' + so_(r.dau) + ', nhập ' + so_(r.nhap) + ', xuất ' + so_(r.xuat) + ' thì phải còn ' + so_(r.dau + r.nhap - r.xuat) + ', file ' + GIAO + ' ghi ' + so_(r.cuoi) + '.');
+    if (r.thuc != null) ra.push(lo(r) + ': đếm thực tế ' + so_(r.thuc) + ' thùng, sổ kho ghi ' + so_(r.cuoi) + '.');
+  }
+  const kg = {}; for (const k of KHO) {
+    const ds = kho[k]; if (!ds) continue; const t = d.k[k].tong, c = ds.reduce((a, r) => a + r.cuoi, 0);
+    if (t && k === GIAO && Math.abs(t[t.length - 1] - c) >= .5) ra.push('Kho ' + k + ': cộng từng dòng được ' + so_(c) + ' thùng, dòng tổng của file ghi ' + so_(t[t.length - 1]) + '.');
+    for (const r of ds) { if (k !== GIAO && r.cuoi < 0) ra.push(r.ten + ' ở kho ' + k + ' đang âm ' + so_(-r.cuoi) + ' thùng.'); const x = kg[r.ten]; if (!x) kg[r.ten] = [r.kg, k]; else if (x[1] !== k && r.kg && x[0] && Math.abs(r.kg / x[0] - 1) > .05) { ra.push(r.ten + ': file ' + x[1] + ' ghi ' + so_(x[0]) + ' kg mỗi thùng, file ' + k + ' ghi ' + so_(r.kg) + ' kg.'); x[1] = k; } }
+    const q = truoc?.kho[k]; if (!q || (k === GIAO ? truoc.d.ngay !== tu : cachNgay(truoc.d.ngay, d.ngay) > 3)) continue;
+    const a = gom(q, r => r.cuoi), b = gom(ds, r => r.co ? 0 : r.dau); for (const ten of new Set([...a.keys(), ...b.keys()])) { const x = a.get(ten) || 0, y = b.get(ten) || 0, bo = ds.some(r => r.ten === ten && r.co); if (!bo && Math.abs(x - y) >= .5) ra.push(ten + ' ở kho ' + k + ': sáng ' + ngan(truoc.d.ngay) + ' còn ' + so_(x) + ' thùng, sáng ' + ngan(d.ngay) + ' lại tính từ ' + so_(y) + '.'); }
+  }
+  return ra;
+}
+const XEP = (a, b) => CHINH.indexOf(a.nhom) - CHINH.indexOf(b.nhom) || a.ten.localeCompare(b.ten, 'vi', { numeric: true });
+/* Gộp một ngày thành nhóm: hàng chính theo thứ tự cố định, rồi hàng khác. */
+function nhomKho(kq) {
+  const cong = ds => { const t = { ban: 0, kgBan: 0, tong: 0, kgTon: 0, moi: 0, ton: khong(), kgKho: khong() }; for (const x of ds) { for (const k of ['ban', 'kgBan', 'tong', 'kgTon', 'moi']) t[k] += x[k]; for (const k of KHO) { t.ton[k] += x.ton[k]; t.kgKho[k] += x.kgKho[k]; } } return t; };
+  const co = x => x.tong || x.ban, chinh = CHINH.map(nhom => { const ds = kq.ds.filter(x => x.nhom === nhom && co(x)).sort(XEP); return { nhom, ds, ...cong(ds) }; }).filter(x => x.ds.length), khac = kq.ds.filter(x => !CHINH.includes(x.nhom) && co(x)).sort((a, b) => a.nhom.localeCompare(b.nhom, 'vi') || a.ten.localeCompare(b.ten, 'vi', { numeric: true }));
+  return { chinh, tong: cong(chinh.flatMap(x => x.ds)), khac, tongKhac: cong(khac) };
+}
+/* Bán lô tới hạn trước, theo sức bán kg mỗi ngày của nhóm: tới hạn thì còn dư bao nhiêu. con = số ngày bán được, tính cả hôm nay và ngày hạn. */
+function duHan(lo, nhip, ngay) {
+  const ra = [];
+  for (const nhom of CHINH) {
+    const g_ = new Map(), suc = nhip?.[nhom] || 0; let da = 0; for (const x of lo) if (x.nhom === nhom && x.han) { const y = g_.get(x.han) || g_.set(x.han, { nhom, han: x.han, thung: 0, kg: 0, lo: [] }).get(x.han); y.thung += x.tong; y.kg += x.kg; y.lo.push(x); }
+    for (const h of [...g_.keys()].sort()) { const x = g_.get(h), con = Math.max(0, cachNgay(ngay, h) + 1), kip = suc ? Math.min(x.kg, Math.max(0, suc * con - da)) : null; da += kip || 0; x.lo.sort((a, b) => b.tong - a.tong); ra.push({ ...x, con, suc, kip, du: kip == null ? null : x.kg - kip }); }
+  }
+  return ra.sort((a, b) => a.han < b.han ? -1 : a.han > b.han ? 1 : b.kg - a.kg);
+}
+/* Tồn ở kho giao hàng theo dạng bảng tồn của app, để tính đủ bán mấy ngày. */
+const tonGiao = (q, ngay = q.moiGiao) => ngay ? q.theo.get(ngay).ds.filter(x => x.ton[GIAO] > 0 && x.nhom !== 'Khác').map((x, i) => ({ id: 'k' + i, ten: x.ten, nhom: x.nhom, sl: x.ton[GIAO], dv: 'Thùng', kgDv: x.kgKho[GIAO] / x.ton[GIAO], ngay, noi: 'kho ' + GIAO })) : [];
+
+/* Số tồn để cảnh báo: kho giao hàng theo file mới nhất, trừ khi người dùng tự nhập số mới hơn. */
+const tonDung = (q, ton) => !q.moiGiao || ton.some(x => x.ngay > q.moiGiao) ? ton : tonGiao(q);
+
+const KhoHang = { get GIAO() { return GIAO; }, dungKho, KHO, LANH, CHINH, maHang, hoCua, docKho, ghepKho, keKho, tinhKho, nhomKho, duHan, tonGiao, tonDung };
+if (typeof module !== 'undefined' && module.exports) module.exports = KhoHang; else g.KhoHang = KhoHang;
+})(typeof self !== 'undefined' ? self : this);

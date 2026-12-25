@@ -545,7 +545,7 @@ Có gì vướng thì báo lại sớm để cùng xử lý. => If anything bloc
 Bản sao lưu, chờ bạn xác nhận. => Backup, waiting for you to confirm.
 File giá vốn, chờ bạn xác nhận. => Cost file, waiting for you to confirm.
 File cấu hình, chờ bạn xác nhận. => Settings file, waiting for you to confirm.
-Không nhận ra file này. App đọc được sổ chi tiết bán hàng Misa, báo cáo tồn kho, file giá vốn và file cấu hình. => File not recognised. The app reads the Misa sales ledger, stock reports, the cost file and the settings file.
+Không nhận ra file này. App đọc được sổ chi tiết bán hàng Misa, file tồn của ba kho, báo cáo tồn kho, file giá vốn và file cấu hình. => File not recognised. The app reads the Misa sales ledger, the three warehouse files, stock reports, the cost file and the settings file.
 File tồn kho không có mặt hàng trái cây hay nấm nào còn tồn. => The stock file has no fruit or mushrooms in stock.
 File tồn kho, {} mặt hàng, chờ bạn xem rồi lưu. => Stock file, {} item(s), waiting for you to review and save.
 Chưa có cấu hình phân công, nạp file "Cau hinh nhan vien sale HH.xlsx" trước. => No assignments yet. Load "Cau hinh nhan vien sale HH.xlsx" first.
@@ -732,10 +732,125 @@ Sâm => Ginseng
 Chiết khấu thương mại => Trade discount
 Chiết khấu => Discount
 Gạo đang xử lý 50% Hàn Quốc => Korean rice, 50% processed
+Chưa có số tồn kho => No stock numbers yet
+Chưa có số tồn kho. => No stock numbers yet.
+Nạp file sáng nay của kho {}. Chọn cả ba file một lúc cũng được, app tự nhận file nào của kho nào. => Load this morning's files for {}. You can pick all three at once; the app works out which is which.
+Nạp file kho => Load warehouse files
+Nạp file tồn của ba kho => Load the three warehouse files
+Chưa có số tồn kho, nên app chưa tính được hàng nào sắp quá hạn bán. Nạp file kho sáng nay trước. => No stock numbers yet, so the app cannot tell which goods are about to go past their limit. Load this morning's warehouse files first.
+Xem bảng tồn kho => Open the stock table
+Số ngày đủ bán của hàng ở kho {}, kiểm sáng {}. Vạch trắng là ngưỡng, thanh hồng là vượt ngưỡng. => Days of cover for goods at warehouse {}, counted on the morning of {}. The white mark is the limit, a pink bar is over it.
+Kiểm sáng {}, {} => Counted {} morning, {}
+{}, {} chùm => {}, {} bunches
+Thiếu {} => Missing {}
+Lần kiểm kho trước => Previous count
+Lần kiểm kho sau => Next count
+Ngày {} bán {} thùng, còn {} thùng => {}: {} cartons sold, {} left
+Thiếu file kho {}, chưa tính được hàng bán => No {} file, so sales cannot be worked out
+Nho mẫu đơn, dâu, lê, hồng, nấm: bán ra {}, còn {} ở ba kho. Tính từ 8 giờ sáng {} đến 8 giờ sáng {}. => Shine Muscat, strawberry, pear, persimmon and mushrooms: {} sold, {} left across three warehouses. From 8 am on {} to 8 am on {}.
+Nho mẫu đơn, dâu, lê, hồng, nấm: bán ra {}, còn {} ở kho {}. Tính từ 8 giờ sáng {} đến 8 giờ sáng {}. => Shine Muscat, strawberry, pear, persimmon and mushrooms: {} sold, {} left at {}. From 8 am on {} to 8 am on {}.
+Kho lạnh xuất sang {} chỉ là chuyển kho, nên phải có file {} của ngày này mới biết bán bao nhiêu. Hai kho lạnh đang còn {} thùng. => Goods going from cold storage to {} are only transfers, so the {} file for this day is needed to know what was sold. The two cold stores hold {} cartons.
+Chép gửi Zalo => Copy for Zalo
+thùng, {} => cartons, {}
+Bảng tồn kho sáng {} => Stock table, morning of {}
+Kg => Kg
+Đủ bán => Cover
+trên 99 ngày => over 99 days
+đủ trên 99 ngày => over 99 days of cover
+đủ {} ngày => {} days of cover
+Cộng {} nhóm => Total, {} groups
+{} kg, {} hộp => {} kg, {} boxes
+{} chuyển {} thùng sang kho {}, kể cả hàng khác. Đó là chuyển kho nên không tính là bán. => {} moved {} cartons to warehouse {}, other goods included. That is a transfer, so it does not count as sold.
+Kho lạnh xuất {} thùng {} nhưng {} không ghi nhận, app tính là giao thẳng cho khách. => Cold storage shipped {} cartons of {} that {} never received, so the app counts them as delivered straight to customers.
+{} nhận {} thùng {} nhưng ghi chung vào dòng {}. => {} received {} cartons of {} but recorded them under {}.
+Hàng mới về trong kỳ: {}. => New arrivals in the period: {}.
+Ngày này không có số của kho {}, app dùng số sáng {}. => No {} numbers for this day, so the app uses the count of {}.
+Đủ bán tính theo sức bán bình quân 7 ngày gần nhất trong sổ Misa. => Cover is based on average daily sales over the last 7 days in the Misa ledger.
+Bán mỗi ngày => Sold each day
+Lô cần đẩy trước => Batches to move first
+Lô => Batch
+Hạn tồn => Stock limit
+Dư khi tới hạn => Left at the limit
+về {} => arrived {}
+còn {} ngày => {} day(s) left
+quá hạn => past the limit
+kịp bán => will sell
+Xem đủ {} mục => Show all {} items
+Xem đủ {} lô => Show all {} batches
+Gồm cả ba kho, tính bằng thùng. Hạn tồn là ngày về cộng số ngày tối đa ghi trong file {}: {}. Dư là phần chưa bán hết nếu giữ sức bán 7 ngày qua và bán lô cũ trước. => All three warehouses, in cartons. The stock limit is the arrival date plus the maximum days in the {} file: {}. Left means what would remain at the pace of the last 7 days, selling older batches first.
+So với sổ Misa => Against the Misa ledger
+So với sổ Misa ngày {} => Against the Misa ledger, {}
+Nạp sổ Misa ngày {} để so lượng kho xuất với lượng ghi bán. => Load the Misa ledger for {} to compare what the warehouse shipped with what was booked as sold.
+Kho xuất => Shipped
+Misa ghi => In Misa
+Sổ Misa ngày này chưa đủ đơn. => The Misa ledger for this day is not complete yet.
+Misa gồm hàng tặng, không gồm ký gửi. Chênh nhiều thì hỏi kho hàng đi đâu: giao mà hoá đơn ghi ngày khác, gửi miền Bắc hay mang đi đóng gói. => Misa includes free goods but not consignment. If the gap is large, ask the warehouse where the goods went: invoiced on another day, sent to the North or taken for packing.
+Cần hỏi lại kho => Questions for the warehouse
+{}, lô {} ({}) => {}, batch {} ({})
+{}, lô {} => {}, batch {}
+{}: {} ghi xuất {} thùng, có thể là hàng trả về hoặc chỉnh số. => {}: {} shows {} cartons out, perhaps a return or a correction.
+{}: tồn đầu {} thùng, file {} để trống số xuất và số cuối. => {}: opened with {} cartons, but the {} file leaves the out and closing numbers blank.
+{}: đầu {}, nhập {}, xuất {} thì phải còn {}, file {} ghi {}. => {}: opening {}, in {}, out {} should leave {}, but the {} file says {}.
+{}: đếm thực tế {} thùng, sổ kho ghi {}. => {}: {} cartons counted, {} on the books.
+Kho {}: cộng từng dòng được {} thùng, dòng tổng của file ghi {}. => Warehouse {}: the rows add up to {} cartons, the total row says {}.
+{} ở kho {} đang âm {} thùng. => {} at warehouse {} is negative by {} cartons.
+{}: file {} ghi {} kg mỗi thùng, file {} ghi {} kg. => {}: the {} file says {} kg per carton, the {} file says {} kg.
+{} ở kho {}: sáng {} còn {} thùng, sáng {} lại tính từ {}. => {} at warehouse {}: {3} closed with {4} cartons, but {5} opens with {6}.
+Bảng bán theo từng ngày sẽ hiện khi có từ hai ngày file {}. Kho {} đã có số từ {}, nên nạp thêm file {} của các ngày trước là có ngay. => The day-by-day sales table appears once two days of {} files are loaded. {} already go back to {}, so loading earlier {} files fills it at once.
+Hàng khác: bán {} thùng, còn {} thùng => Other goods: {} cartons sold, {} left
+{} còn {} thùng, hạn tồn {} => {}: {} cartons left, stock limit {}
+{} còn {} thùng, đã quá hạn tồn {} => {}: {} cartons left, past the stock limit of {}
+Bán {} kg mỗi ngày thì tới hạn còn dư khoảng {} thùng. => At {} kg a day, about {} cartons will be left at the limit.
+Kiểm chất lượng rồi quyết định đẩy hay bỏ. => Check the quality, then decide whether to push it or write it off.
+Nhiều nhất là {} thùng {} và {} thùng {}. => Mostly {} cartons of {} and {} cartons of {}.
+Nhiều nhất là {} thùng {}. => Mostly {} cartons of {}.
+Bán => Sold
+Đẩy {} thùng {} trước {} => Move {} cartons of {} before {}
+File kho {} đã {} ngày chưa nạp => Warehouse {} file not loaded for {} day(s)
+Bản mới nhất là sáng {}. Số tồn và số bán mỗi ngày đang thiếu. => The latest is from the morning of {}. Stock and daily sales are missing since then.
+{} kg ở kho {} => {} kg at warehouse {}
+Tồn ba kho => Stock in three warehouses
+chưa nạp file nào => no file loaded yet
+Tồn nhập tay => Stock typed in by hand
+Mỗi ô là một lần kiểm kho buổi sáng. Vàng là ngày chưa có file kho {} nên chưa tính được hàng bán. Chạm một ngày để xem hoặc xoá. => Each cell is one morning count. Yellow means there is no {} file for that day, so sales cannot be worked out. Tap a day to view or delete it.
+{}/3 kho => {} of 3
+Kiểm kho => Stock count
+Kiểm kho {} => Stock count {}
+Kho {} => Warehouse {}
+Chưa đọc được tên các kho trong cấu hình. Đóng app, mở lại rồi nạp lại file này. => The warehouse names in your settings are not loaded yet. Close the app, open it again and reload this file.
+{} dòng, còn {} thùng. => {} rows, {} cartons left.
+Xem bảng ngày này => Open this day's table
+Đã xoá số kho {}. => Stock count of {} deleted.
+Tồn kho sáng {} ({}) => Stock on the morning of {} ({})
+Ngày {} bán {} thùng, còn {} thùng. => {}: {} cartons sold, {} left.
+Còn {} thùng. => {} cartons left.
+{}: bán {}, còn {} thùng => {}: {} sold, {} cartons left
+{}: còn {} thùng => {}: {} cartons left
+{}: bán {}, còn {} ({}) => {}: {} sold, {} left ({})
+{}: còn {} ({}) => {}: {} left ({})
+hết hàng => none left
+Lô cần đẩy trước: => Batches to move first:
+{} {} thùng, hạn tồn {} => {}: {} cartons, stock limit {}
+File kho {}, chờ lưu. => {} warehouse file, waiting to be saved.
+Chưa đọc được số kho đã lưu vì mất kết nối. Nạp lại file này khi có mạng. => Could not read the saved stock numbers because the connection dropped. Load this file again when you are online.
+Sáng {} chưa có số của kho {}. => No {2} numbers for the morning of {1}.
+Kho {}, kiểm sáng {}: còn {} thùng, xuất {} thùng. => Warehouse {}, counted on the morning of {}: {} cartons left, {} out.
+Tổng các dòng khớp dòng TOTAL của file. => The rows add up to the TOTAL row in the file.
+Dòng TOTAL của file ghi còn {}, xuất {} thùng. Hỏi lại kho. => The TOTAL row says {} left and {} cartons out. Check with the warehouse.
+Kho {}, {} ngày từ {} đến {}. Sáng {} còn {} thùng. => {} warehouse, {} days from {} to {}. {6} cartons left on the morning of {5}.
+Số không đổi so với lần nạp trước. => No change since the last load.
+Kho đã sửa số của ngày {} và {} ngày khác. => The warehouse changed its numbers for {} and {} other days.
+Kho đã sửa số của ngày {}. => The warehouse changed its numbers for {}.
+File kho {} thiếu cột Inventory, In, Out hoặc Closing. => The {} file is missing the Inventory, In, Out or Closing column.
+File kho {} không ghi ngày kiểm kê ở đầu bảng. => The {} file has no count date above the table.
+File kho {} không có dòng hàng nào. => The {} file has no item rows.
+App chưa biết file này của kho nào. Đổi tên file cho có chữ {} hoặc {} rồi nạp lại. => The app cannot tell which warehouse this file is from. Put {} or {} in the file name and load it again.
+File kho ghi ngày {} ở tương lai. Kiểm tra lại ngày ở đầu bảng rồi nạp lại. => The warehouse file is dated {}, which is in the future. Check the date above the table and load it again.
+Đã chép bảng tồn kho. => Stock table copied.
 `;
 
 /* ---------- Tên hàng: đọc theo từng phần rồi ghép lại kiểu tiếng Anh ---------- */
-const LOAI = [['combo lẩu nấm', 'mushroom hotpot combo'], ['lẩu nấm', 'mushroom hotpot'], ['nho mẫu đơn', 'Shine Muscat'], ['mẫu đơn', 'Shine Muscat'], ['nho đen', 'black grape'], ['nho đỏ', 'red grape'], ['nho xanh', 'green grape'], ['nho', 'grape'], ['dâu tây', 'strawberry'], ['dâu', 'strawberry'], ['hồng giòn', 'sweet persimmon'], ['hồng', 'persimmon'], ['lê nâu', 'brown pear'], ['lê', 'pear'],
+const LOAI = [['nấm kim châm vàng', 'golden enoki mushroom'], ['combo lẩu nấm', 'mushroom hotpot combo'], ['lẩu nấm', 'mushroom hotpot'], ['nho mẫu đơn', 'Shine Muscat'], ['mẫu đơn', 'Shine Muscat'], ['nho đen', 'black grape'], ['nho đỏ', 'red grape'], ['nho xanh', 'green grape'], ['nho', 'grape'], ['dâu tây', 'strawberry'], ['dâu', 'strawberry'], ['hồng giòn', 'sweet persimmon'], ['hồng', 'persimmon'], ['lê nâu', 'brown pear'], ['lê', 'pear'],
   ['nấm kim châm', 'enoki mushroom'], ['nấm nâu', 'brown mushroom'], ['nấm trắng', 'white mushroom'], ['nấm đông cô', 'shiitake mushroom'], ['đông cô', 'shiitake mushroom'], ['nấm sò', 'oyster mushroom'], ['nấm đùi gà baby', 'baby king oyster mushroom'], ['nấm đùi gà', 'king oyster mushroom'], ['nấm mỡ', 'button mushroom'], ['nấm', 'mushroom'], ['việt quất', 'blueberry'], ['táo xanh', 'green apple'], ['táo', 'apple'],
   ['quýt vàng', 'yellow mandarin'], ['quýt', 'mandarin'], ['cam vàng', 'orange'], ['cam', 'orange'], ['chanh vàng', 'lemon'], ['chanh', 'lime'], ['kim quất', 'kumquat'], ['lựu đỏ', 'red pomegranate'], ['lựu', 'pomegranate'], ['sâm tươi', 'fresh ginseng'], ['sâm', 'ginseng'], ['kiwi vàng', 'gold kiwi'], ['kiwi xanh', 'green kiwi'], ['kiwi', 'kiwi'], ['cherry', 'cherry']];
 const NUOC = [['hàn quốc', 'Korean'], ['hàn', 'Korean'], ['ba lan', 'Polish'], ['balan', 'Polish'], ['mỹ', 'US'], ['úc', 'Australian'], ['newzealand', 'NZ'], ['new zealand', 'NZ'], ['nzl', 'NZ'], ['nz', 'NZ'], ['nam phi', 'South African'], ['trung quốc', 'Chinese'], ['trung', 'Chinese'], ['chile', 'Chilean'], ['nhật', 'Japanese']];
@@ -749,7 +864,7 @@ const CACH = [
   [/ (hộp|túi|vỉ|ống) (\d+) trái$/, m => `${m[2]}-pc ${GOI[m[1]]}`],
   [/ (\d+) trái$/, m => m[1] + (m[1] === '1' ? ' pc' : ' pcs')],
   [/ (\d+(?:[.,]\d+)?) ?(kg|gr?)$/, m => `${m[1].replace(',', '.')}${m[2][0] === 'k' ? 'kg' : 'g'}`],
-  [/ size (\S+)$/, m => 'size ' + m[1]], [/ (s\d+(?:-\d+)?)$/, m => m[1].toUpperCase()],
+  [/, (\d+) chùm$/, m => m[1] + (m[1] === '1' ? ' bunch' : ' bunches')], [/ size (\S+)$/, m => 'size ' + m[1].toUpperCase()], [/ (s\d+(?:-\d+)?)$/, m => m[1].toUpperCase()],
   [/ theo kg$| kg$/, () => 'by the kg'], [/ (hộp|túi|thùng|vỉ|gói)$/, m => GOI[m[1]]],
 ];
 const GIONG = new Set('envy gala fuji ambrosia rockit queen crisp cripps cripred red pink lady juliet jazz kanzi dazzle'.split(' '));
@@ -784,7 +899,7 @@ function so(s) {
     .replace(/(?<![\d.,])(\d{1,2})\.(\d{1,2})(?:\.(20\d\d))?(?!\d|[.,]\d|%| ?(?:kg|gr?)(?!\p{L}))/gu, (m, a, b, n) => dung(+a, +b) ? a + ' ' + THG[b - 1] + (n ? ' ' + n : '') : m)
     .replace(/tháng (\d{1,2})\/(\d{4})/gi, (m, a, b) => THG[a - 1] ? THG[a - 1] + ' ' + b : m).replace(/tháng (\d{1,2})(?![\d/])/gi, (m, a) => THGD[a - 1] || m)
     .replace(/(?<![\d.,])\d{1,3}(?:\.\d{3})+(?:,\d+)?(?!\d)|(?<![\d.,])\d+,\d+(?!\d)/g, m => m.replace(/[.,]/g, c => c === '.' ? ',' : '.'))
-    .replace(/(\d) tỷ(?!\p{L})/gu, '$1B').replace(/(\d) tr(?!\p{L})/gu, '$1M').replace(/(\d) nghìn(?!\p{L})/gu, '$1K')
+    .replace(/(\d) tỷ(?!\p{L})/gu, '$1B').replace(/(\d) tấn(?!\p{L})/gu, '$1 t').replace(/(\d) tr(?!\p{L})/gu, '$1M').replace(/(\d) nghìn(?!\p{L})/gu, '$1K')
     .replace(/([\d.,]*\d) (hộp|gói|thùng|trái|túi|vỉ|ống)(?!\p{L})/giu, (m, n, d) => n + ' ' + (n === '1' ? DVI : DVN)[d.toLowerCase()])
     .replace(/thứ (hai|ba|tư|năm|sáu|bảy)(?!\p{L})/giu, (m, t) => THU[t.toLowerCase()]).replace(/chủ nhật/gi, 'Sunday')
     .replace(/(?<![\p{L}\d])(T[2-7]|CN)(?![\p{L}\d])/gu, m => THN[m]);

@@ -32,11 +32,11 @@ a{color:var(--la2)}
 #dau>.rong{display:flex;align-items:center;gap:12px;min-height:54px}
 #ten{font:700 21px/1 var(--so);flex:1}
 #nutdl{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;font-weight:500;font-size:15px}
-#thanh{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--nen);border-top:1px solid var(--vien);padding-bottom:env(safe-area-inset-bottom)}
+#thanh{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--nen);border-top:1px solid var(--vien);padding-bottom:env(safe-area-inset-bottom)}
 #thanh a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 2px 8px;min-height:60px;color:var(--mo);font-size:13px;font-weight:500;text-decoration:none;position:relative}
 #thanh a[aria-current]{color:var(--la2);font-weight:700}
 #thanh i{position:absolute;top:5px;left:calc(50% + 6px);min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#c8102e;color:#fff;font:700 13px/19px var(--so);text-align:center}
-@media(min-width:900px){body{padding-bottom:40px}#thanh{position:static;order:0;display:flex;gap:4px;background:none;border:0;padding:0}#thanh a{flex-direction:row;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;color:#cfe0d2;font-size:15px}#thanh a[aria-current]{background:var(--nho);color:#13231a}#thanh i{position:static}#dau>.rong{min-height:64px}#ten{font-size:24px}}
+@media(min-width:900px){body{padding-bottom:40px}#thanh{position:static;order:0;display:flex;gap:4px;background:none;border:0;padding:0}#thanh a{flex-direction:row;gap:7px;min-height:44px;padding:0 10px;border-radius:22px;color:#cfe0d2;font-size:15px}#thanh a[aria-current]{background:var(--nho);color:#13231a}#thanh i{position:static}#dau>.rong{min-height:64px}#ten{font-size:24px}}
 
 /* dải xanh: mỗi trang một phát hiện chính và một hình */
 .bang{background:var(--la);color:#fff;padding:16px 0 24px}
@@ -54,7 +54,7 @@ a{color:var(--la2)}
 .hanh{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}@media(max-width:420px){.hanh .nut{padding-inline:15px;gap:6px}}
 .chon{display:inline-flex;background:var(--nen2);border-radius:22px;padding:3px;gap:2px}.chon button{min-height:38px;padding:0 13px;border-radius:19px;font-size:14px;font-weight:500;color:var(--mo);white-space:nowrap}
 .chon button[aria-pressed=true]{background:var(--la2);color:light-dark(#fff,#0b2416);font-weight:600}
-:is(.bang,#dau) .chon{background:#ffffff1c}:is(.bang,#dau) .chon button{color:#d9e8da}:is(.bang,#dau) .chon button[aria-pressed=true]{background:#fff;color:#13231a}#ngu button{padding:0 10px}@media(min-width:900px) and (max-width:1120px){#thanh .ic{display:none}#thanh a{padding:0 10px}#ten{font-size:20px;white-space:nowrap}}@media(max-width:380px){#ten{font-size:19px}}
+:is(.bang,#dau) .chon{background:#ffffff1c}:is(.bang,#dau) .chon button{color:#d9e8da}:is(.bang,#dau) .chon button[aria-pressed=true]{background:#fff;color:#13231a}#ngu button{padding:0 10px}@media(min-width:900px){#ten{white-space:nowrap}}@media(min-width:900px) and (max-width:1219px){#thanh .ic{display:none}#ten{font-size:20px}}@media(min-width:900px) and (max-width:1020px){#thanh{gap:0}#thanh a{padding:0 8px;font-size:14px}#ten{font-size:18px}}@media(max-width:430px){#thanh a{font-size:12px;padding-inline:0;white-space:nowrap}}@media(max-width:374px){#thanh a{font-size:11px}#dau .nut,#dau button{font-size:14px}}@media(max-width:380px){#ten{font-size:19px}}@media(max-width:374px){#ten{font-size:17px;white-space:nowrap}}@media(max-width:340px){#thanh a{font-size:10.5px}#ten{font-size:15px}}
 
 /* cột 14 ngày */
 .cot{display:flex;align-items:stretch;gap:3px;height:158px;margin-top:20px}
@@ -102,11 +102,13 @@ a{color:var(--la2)}
 .thanhn .hinh{width:32px;height:32px;grid-row:span 2}.thanhn .t{font-weight:500;font-size:15px}.thanhn .v{font:700 19px/1.1 var(--so);white-space:nowrap}.thanhn .v small{font:400 13px "Be Vietnam Pro",sans-serif;opacity:.85}
 .ray{grid-column:2/-1;height:12px;position:relative}.ray i{position:absolute;inset:0 auto 0 0;border-radius:0 4px 4px 0;background:var(--nho);min-width:2px}.ray u{position:absolute;top:-3px;bottom:-3px;width:3px;background:#fff;border-radius:2px;box-shadow:0 0 0 2px var(--la)}
 .trangs .ray{background:var(--nen2);border-radius:4px}.trangs .ray i{background:var(--la2)}.trangs .ray u{background:var(--muc);box-shadow:0 0 0 2px var(--nen)}.trangs .ray i.do{background:#c8102e}.trangs .ray i.vang{background:#d98a00}
-@media(min-width:900px){.bang .thanhn{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 52px}}
+@media(min-width:900px){.bang .thanhn{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 52px}.bang .thanhn.mot{grid-template-columns:minmax(0,1fr);gap:11px;margin-top:4px}}
 table{border-collapse:collapse;width:100%;font-size:15px}th{font-weight:500;color:var(--mo);font-size:14px;text-align:end;padding:8px 10px;vertical-align:bottom;line-height:1.3}td{padding:10px;border-top:1px solid var(--vien);text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
 th:first-child,td:first-child{text-align:start;padding-left:0}th:last-child,td:last-child{padding-right:0}td .mo{display:block;font-size:13px}td.tot{color:var(--la2);font-weight:600}.tuan .cu{color:var(--mo)}.tuan .pc{display:none}.tuan .ng{white-space:nowrap}@media(max-width:600px){.tuan .cp{display:none}.tuan .pc{display:block;font-size:13px}.tuan th,.tuan td{padding-inline:7px}.tuan td.name{min-width:104px;max-width:33vw}}td.name{font-weight:600;white-space:normal;min-width:118px}
 tr.tong td{font-weight:700;border-top:2px solid var(--muc)}td.do{color:var(--dau);font-weight:600}td.vang{color:var(--vang);font-weight:600}td.on{background:var(--lanhat);font-weight:600}
-@media(max-width:600px){table{font-size:14px}.scroll .name{position:sticky;left:0;background:var(--nen);max-width:42vw;z-index:1}}
+.khot td .hinh{width:26px;height:26px;vertical-align:-7px;margin-right:8px}.khot .nhomk td{background:var(--nen2);font-weight:700;border-top:0}.khot .nhomk td .mo{font-weight:400}.khot .khong{color:var(--mo);opacity:.6}.khot td.name{font-weight:500}.khot .nhomk td.name,.khot .tong td.name{font-weight:700}.khot .nhomk td:first-child{border-radius:10px 0 0 10px;padding-left:8px}.khot .nhomk td:last-child{border-radius:0 10px 10px 0;padding-right:8px}.khot td.ban{color:var(--la2);font-weight:700}.khot tr:not(.nhomk,.tong) td.name{padding-left:8px}.khot td:last-child,.khot th:last-child{padding-right:8px}.khot .dtc{display:none}
+.ghi{display:grid;gap:7px;margin-top:12px}.ghi li{position:relative;padding-left:16px;color:var(--mo);font-size:14px}.ghi li::before{content:"";position:absolute;left:2px;top:9px;width:5px;height:5px;border-radius:3px;background:var(--la2)}.ngaychon .ng_{font-weight:600;min-height:44px;display:flex;align-items:center;padding:0 4px}
+@media(max-width:600px){table{font-size:14px}.scroll .name{position:sticky;left:0;background:var(--nen);max-width:42vw;z-index:1}.khot .nhomk .name{background:var(--nen2)}.khot{font-size:13px;letter-spacing:-.01em}.khot th{font-size:12px}.khot th,.khot td{padding-inline:3px}.khot td .mo{font-size:11.5px}.khot td.name{min-width:96px;max-width:32vw}.khot td .hinh{width:18px;height:18px;margin-right:1px;vertical-align:-4px}.khot td.name{padding-right:0}.khot .nhomk td.name:lang(vi){white-space:nowrap}.khot .dub{display:none}.khot .dtc{display:block}.khot td:last-child,.khot th:last-child,.khot .nhomk td:last-child{padding-right:4px}.khot tr:not(.nhomk,.tong) td.name,.khot .nhomk td.name{padding-left:5px}}@media(max-width:380px){.khot td .hinh{display:none}.khot td.name{min-width:88px}}
 details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-marker{display:none}
 .mh>summary{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:0 11px;align-items:center;min-height:46px}.mh .hinh{width:34px;height:34px}.mh .v{text-align:end}.mh .v b{font:700 21px/1.1 var(--so)}.mh[open]>summary{margin-bottom:10px}.mh>div{padding-left:45px}
 .gapl>summary{display:flex;align-items:center;gap:8px;min-height:48px;font-weight:600;color:var(--la2)}.gapl>summary .ic{transition:transform .15s}.gapl[open]>summary .ic{transform:rotate(90deg)}
@@ -145,6 +147,7 @@ input:not([type=date]),select,textarea,.o input[type=date]{width:100%;min-height
 <symbol id="i-canh" viewBox="0 0 24 24"><path d="M12 3.5L22 20.5H2zM12 10v5M12 18v.2"/></symbol>
 <symbol id="i-hieu" viewBox="0 0 24 24"><path d="M3.5 18a9 9 0 1 1 17 0M12 15l4.5-5.5M12 15v.1"/></symbol>
 <symbol id="i-kho" viewBox="0 0 24 24"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+<symbol id="i-hang" viewBox="0 0 24 24"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5L12 12l8.5-4.5M12 12v9M7.7 5.3l8.6 4.5"/></symbol>
 <symbol id="i-nap" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></symbol>
 <symbol id="i-trai" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="i-phai" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
@@ -176,6 +179,7 @@ input:not([type=date]),select,textarea,.o input[type=date]{width:100%;min-height
   <nav id="thanh" aria-label="Các trang">
     <a href="#hom-nay"><svg class="ic" aria-hidden="true"><use href="#i-nay"/></svg><span>Hôm nay</span></a>
     <a href="#ban-hang"><svg class="ic" aria-hidden="true"><use href="#i-ban"/></svg><span>Bán hàng</span></a>
+    <a href="#kho"><svg class="ic" aria-hidden="true"><use href="#i-hang"/></svg><span>Tồn kho</span></a>
     <a href="#ke-hoach"><svg class="ic" aria-hidden="true"><use href="#i-ke"/></svg><span>Kế hoạch</span></a>
     <a href="#canh-bao"><svg class="ic" aria-hidden="true"><use href="#i-canh"/></svg><span>Cảnh báo</span></a>
     <a href="#hieu-qua"><svg class="ic" aria-hidden="true"><use href="#i-hieu"/></svg><span>Hiệu quả</span></a>
@@ -188,6 +192,7 @@ input:not([type=date]),select,textarea,.o input[type=date]{width:100%;min-height
 <div id="tin" role="status" aria-live="polite"></div>
 <input type="file" id="chonfile" multiple accept=".xlsx,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/json" hidden>
 <script src="tinhso.js"></script>
+<script src="khohang.js"></script>
 <script src="ngu.js"></script>
 <script src="app.js"></script>
 <script src="hop.js"></script>
