@@ -411,6 +411,18 @@ function docTon(sheets) {
 }
 
 /* Kg của một đơn vị tồn. Thùng: số hộp hoặc kg mỗi thùng trong bảng giá vốn. Hàng đếm trái: kg bình quân trong sổ (ban). 0 = chưa biết, phải hỏi. */
+/* Gộp các dòng của báo cáo tồn: cùng mặt hàng, cùng đơn vị ở nhiều kho thành một dòng; bỏ hàng ngoài trái cây, nấm; tồn âm tính là 0. */
+function gopTon(dong, kgDv) {
+  const m = new Map(), bo = []; let am = 0;
+  for (const x of dong) {
+    const ten = gonTen(x.ten), nhom = nhomCua(ten), dv = x.dv || 'kg'; if (nhom === 'Khác') { bo.push(x.ten); continue; }
+    if (x.sl < 0) am++;
+    const k = ten.toLowerCase() + '|' + dv.toLowerCase(), o = m.get(k), n = Math.max(0, x.sl); if (o) o.sl += n; else m.set(k, { ten, nhom, sl: n, dv, kgDv: kgDv(x.ten, dv) });
+  }
+  const ds = [...m.values()].filter(t => t.sl > 0); for (const t of ds) t.sl = Math.round(t.sl * 1000) / 1000;
+  return { ds, bo, am };
+}
+
 function kgDonVi(ten, dv, quydoi = [], thung = {}, ban = []) {
   const u = sach(dv).toLowerCase(), t = gonTen(ten).toLowerCase();
   if (u === 'kg') return 1; if (u === 'gram' || u === 'g') return .001;
@@ -570,7 +582,7 @@ function chotKyGui(tu, soNgay, lich) {
   return ra;
 }
 
-const TinhSo = { docXlsx, docSo, gopNgay, dungCfg, gopKy, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
+const TinhSo = { docXlsx, docSo, gopNgay, dungCfg, gopKy, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
   heThong, vungCua, nhomCua, nang, gonTen, so, sach, iso, ngayCua, luiNgay, cachNgay, thuCua, dauTuan, chuoiNgay, tron, NHOM: [...new Set(NHOM.map(x => x[1]))] };
 if (typeof module !== 'undefined' && module.exports) module.exports = TinhSo; else g.TinhSo = TinhSo;
 })(typeof self !== 'undefined' ? self : this);

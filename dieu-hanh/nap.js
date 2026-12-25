@@ -1,6 +1,6 @@
 /* Nạp file Excel vào kho của app từ dòng lệnh, dùng đúng bộ tính số của app. Không chứa dữ liệu công ty.
 
-   node nap.js <thư mục kho> <thư mục ra> <file.xlsx>...
+   node nap.js <thư mục kho> <thư mục ra> [file.xlsx...]     không có file nào thì chỉ in tóm tắt của kho
 
    Thư mục kho: bản đọc từ kho của trang, mỗi bộ một file .txt, mỗi dòng một mục {id, data, version}
    (cfg.txt, ton.txt, lo.txt, loi.txt, viec.txt, tat.txt, ngay.txt; thiếu file nào coi như bộ đó trống).
@@ -10,7 +10,7 @@
 process.env.TZ = 'Asia/Ho_Chi_Minh';
 const fs = require('fs'), path = require('path'), T = require('./tinhso.js');
 const [thuMucKho, thuMucRa, ...files] = process.argv.slice(2);
-if (!files.length) { console.error('Cách dùng: node nap.js <thư mục kho> <thư mục ra> <file.xlsx>...'); process.exit(2); }
+if (!thuMucRa) { console.error('Cách dùng: node nap.js <thư mục kho> <thư mục ra> [file.xlsx...]'); process.exit(2); }
 
 /* ---------- Đọc kho ---------- */
 const D = {}, phienBan = {};
@@ -43,17 +43,13 @@ function docSoBan(sheets, ten) {
   const la = [...new Set(ng.flatMap(d => d.T))].filter(h => !C.theo[h]); if (la.length) console.log('  Kênh chưa có trong phân công: ' + la.join(', '));
 }
 function docTonKho(sheets, ten) {
-  const gop = new Map(), boQua = []; let ban = banGan();
-  for (const x of T.docTon(sheets)) {
-    const mat = T.gonTen(x.ten), nhom = T.nhomCua(x.ten), dv = x.dv || 'kg'; if (nhom === 'Khác') { boQua.push(x.ten); continue; }
-    const k = mat.toLowerCase() + '|' + dv.toLowerCase(), o = gop.get(k); if (o) o.sl += x.sl; else gop.set(k, { ten: mat, nhom, sl: x.sl, dv, kgDv: T.kgDonVi(x.ten, dv, cfg('quydoi').ds, cfg('giavon').thung, ban), ngay: homNay });
-  }
-  if (!gop.size) throw new Error('File tồn kho không có mặt hàng trái cây hay nấm nào.');
+  const ban = banGan(), g = T.gopTon(T.docTon(sheets), (x, dv) => T.kgDonVi(x, dv, cfg('quydoi').ds, cfg('giavon').thung, ban)), ds = g.ds.map(t => ({ ...t, ngay: homNay }));
+  if (!ds.length) throw new Error('File tồn kho không có mặt hàng trái cây hay nấm nào còn tồn.');
   for (const id of D.ton.keys()) xoa.add('ton/' + id); D.ton.clear();
-  [...gop.values()].forEach((t, i) => { const id = 'm' + String(i).padStart(3, '0'); t.sl = Math.round(t.sl * 1000) / 1000; D.ton.set(id, t); ghi.set('ton/' + id, t); xoa.delete('ton/' + id); });
-  console.log(`Tồn kho ${ten}: ${gop.size} mặt hàng${boQua.length ? ', bỏ qua ' + boQua.length + ' dòng không phải trái cây, nấm (' + boQua.slice(0, 4).join(', ') + (boQua.length > 4 ? '…' : '') + ')' : ''}.`);
+  ds.forEach((t, i) => { const id = 'm' + String(i).padStart(3, '0'); D.ton.set(id, t); ghi.set('ton/' + id, t); xoa.delete('ton/' + id); });
+  console.log(`Tồn kho ${ten}: ${ds.length} mặt hàng${g.am ? ', ' + g.am + ' dòng tồn âm tính là 0' : ''}${g.bo.length ? ', bỏ qua ' + g.bo.length + ' dòng không phải trái cây, nấm (' + g.bo.slice(0, 4).join(', ') + (g.bo.length > 4 ? '…' : '') + ')' : ''}.`);
   const ghiNgay = sheets.flatMap(s => s.dong.slice(0, 10)).flat().map(T.sach).find(x => /ngày\s*\d/i.test(x)); console.log('  ' + (ghiNgay ? 'File ghi: ' + ghiNgay : 'File không ghi ngày') + '. Lưu là tồn ngày ' + ngan(homNay) + '.');
-  const thieu = [...gop.values()].filter(t => !t.kgDv); if (thieu.length) console.log('  Chưa biết kg mỗi đơn vị: ' + thieu.map(t => t.ten + ' (' + t.dv + ')').join('; '));
+  const thieu = ds.filter(t => !t.kgDv); if (thieu.length) console.log('  Chưa biết kg mỗi đơn vị: ' + thieu.map(t => t.ten + ' (' + t.dv + ')').join('; '));
 }
 
 (async () => {

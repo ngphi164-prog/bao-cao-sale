@@ -53,7 +53,7 @@ const HOP = {
     than: o('ten', 'Mặt hàng', t.ten, { goi: HANG(), can: 1, chu: 'Chọn đúng tên trong sổ Misa thì app tính được sức bán của riêng mặt hàng này.' }) + doi(o('sl', 'Số lượng tồn', oSo(t.sl), { so: 1, can: 1 }), o('dv', 'Đơn vị', t.dv || 'Thùng', { ds: DV })) + doi(o('kgDv', 'Kg mỗi đơn vị', t.kgDv ? String(t.kgDv).replace('.', ',') : '', { so: 1, vd: 'Ví dụ: 1,32' }), o('ngay', 'Ngày kiểm', t.ngay || homNay(), { kieu: 'date' })) + o('nhom', 'Nhóm hàng', t.nhom || '', { ds: [['', 'Tự nhận theo tên'], ...T.NHOM] }),
     luu: f => { const ten = f.ten.trim(), v = giuSo(f.sl, t.sl), nhom = f.nhom || T.nhomCua(ten); if (!ten || v == null) return 'Cần tên hàng và số lượng.'; if (nhom === 'Khác') return 'App chưa nhận ra nhóm hàng, chọn nhóm ở ô cuối.'; const kg = soGo(f.kgDv, 1) || kgDv(ten, f.dv); if (!kg) return 'Ghi kg mỗi ' + f.dv.toLowerCase() + ' để quy đổi được sức bán.'; ghi('ton', a.id || maMoi(), { ten, sl: v, dv: f.dv, kgDv: kg, nhom, ngay: f.ngay || homNay() }); tin('Đã lưu tồn ' + ten + '.'); },
     boXoa: () => { ghi('ton', a.id, null); tin('Đã xoá mặt hàng tồn.', 'Hoàn tác', () => ghi('ton', a.id, t)); } }; },
-  tonxem: a => ({ ten: 'Tồn kho đọc từ file', nut: 'Lưu ' + a.ds.length + ' mặt hàng', than: `<p class="bao chuy">Kiểm tra vài dòng trước khi lưu, vì mỗi báo cáo tồn của Misa có cách đặt cột khác nhau. Lưu sẽ thay toàn bộ số tồn đang có.</p><div class="scroll"><table><thead><tr><th class="name">Mặt hàng</th><th>Tồn</th><th>ĐVT</th><th>Kg mỗi ĐVT</th></tr></thead><tbody>${a.ds.slice(0, 60).map(t => `<tr><td class="name">${esc(t.ten)}</td><td>${sl(t.sl)}</td><td>${esc(t.dv)}</td><td>${t.kgDv ? f3.format(t.kgDv) : 'chưa rõ'}</td></tr>`).join('')}</tbody></table></div>${a.bo ? `<p class="mo nho">Bỏ qua ${a.bo} dòng không thuộc nhóm trái cây, nấm.</p>` : ''}`,
+  tonxem: a => ({ ten: 'Tồn kho đọc từ file', nut: 'Lưu ' + a.ds.length + ' mặt hàng', than: `<p class="bao chuy">Kiểm tra vài dòng trước khi lưu, vì mỗi báo cáo tồn của Misa có cách đặt cột khác nhau. Lưu sẽ thay toàn bộ số tồn đang có.</p><div class="scroll"><table><thead><tr><th class="name">Mặt hàng</th><th>Tồn</th><th>ĐVT</th><th>Kg mỗi ĐVT</th></tr></thead><tbody>${a.ds.slice(0, 60).map(t => `<tr><td class="name">${esc(t.ten)}</td><td>${sl(t.sl)}</td><td>${esc(t.dv)}</td><td>${t.kgDv ? f3.format(t.kgDv) : 'chưa rõ'}</td></tr>`).join('')}</tbody></table></div>${a.am ? `<p class="mo nho">${a.am} dòng đang tồn âm trong file, app tính là 0. Thường do phiếu nhập chưa ghi sổ.</p>` : ''}${a.bo.length ? `<p class="mo nho">Bỏ qua ${a.bo.length} dòng không thuộc nhóm trái cây, nấm.</p>` : ''}`,
     luu: () => { for (const id of D.ton.keys()) ghi('ton', id, null); a.ds.forEach((t, i) => ghi('ton', 'm' + String(i).padStart(3, '0'), { ...t, ngay: homNay() })); tin('Đã lưu tồn ' + a.ds.length + ' mặt hàng.'); } }),
 
   dslo: () => { const ds = doc('lo').sort((a, b) => (a.tt === 've') - (b.tt === 've') || ((a.eta || '9') < (b.eta || '9') ? -1 : 1)); return { ten: 'Lô hàng', than: `<div class="hanh" style="margin:0"><button type="button" class="nut phu" data-lam="hop" data-hop="lo" data-ve="dslo">${ic('cong')}Thêm lô</button></div>${ds.length ? `<ul class="ds">${ds.map(l => `<li class="viec ${l.tt === 've' ? 'xong' : ''}"><button type="button" class="tick" data-lam="love" data-id="${esc(l.id)}" aria-pressed="${l.tt === 've'}" aria-label="Đánh dấu lô đã về">${ic('dau')}</button><button type="button" class="nd" data-lam="hop" data-hop="lo" data-id="${esc(l.id)}" data-ve="dslo"><b>${esc(l.ten)}</b><span class="meta"><span>${l.tt === 've' ? 'Đã về kho' : l.eta ? 'Dự kiến ' + ngan(l.eta) : 'Chưa có ngày về'}</span>${l.hang ? `<span>${esc(l.hang)}</span>` : '<span class="sat">chưa ghi loại hàng</span>'}</span></button></li>`).join('')}</ul>` : '<p class="mo">Chưa có lô nào.</p>'}` }; },
@@ -90,7 +90,7 @@ const HOP = {
     luu: f => { const nhom = {}; for (const n of T.NHOM) { const v = soGo(f['n_' + maKhoa(n)]); if (v) nhom[n] = v; } ghi('cfg', 'nguong', { ...(cfg('nguong') || {}), nhom, giam: soGo(f.giam, 1) || 30, lai: soGo(f.lai, 1) || 10, tang: soGo(f.tang) || 5e6, tonCu: soGo(f.tonCu) || 2 }); tin('Đã lưu ngưỡng cảnh báo.'); } }; },
   saoluu: () => ({ ten: 'Sao lưu', than: `<p>Dữ liệu đang nằm ở ${K.loai === 'db' ? 'kho riêng của app trên tài khoản Claude của bạn' : 'bộ nhớ của máy này'}. Bản sao lưu là một file, gồm cấu hình, kế hoạch, tồn kho và ${D.ngay.size} ngày sổ gần nhất.</p><p class="mo">File có giá vốn và doanh số. Đừng gửi ra ngoài công ty.</p>`, chan: `<button type="button" class="nut" data-lam="taisao">Tải bản sao lưu</button><button type="button" class="nut phu" data-lam="nap">Khôi phục từ file</button>` }),
 
-  nap: a => ({ ten: a.dang ? 'Đang nạp file' : a.kq.some(k => k.loi) ? 'Có file chưa nạp được' : 'Đã nạp xong', than: a.kq.map(k => `<div class="bao ${k.loi ? 'loi' : ''}"><b>${esc(k.ten)}</b><br>${k.loi ? esc(k.loi) : k.chu.map(esc).join('<br>')}</div>`).join('') + (a.canh || []).map(x => `<p class="bao chuy">${esc(x)}</p>`).join(''), chan: a.dang ? '<p class="mo">Giữ app mở đến khi lưu xong.</p>' : `<button type="button" class="nut" data-lam="donghop">Xem số</button>${a.hoan?.length ? '<button type="button" class="nut xoa" data-lam="hoannap">Hoàn tác lần nạp này</button>' : ''}` }),
+  nap: a => ({ ten: a.dang ? 'Đang nạp file' : a.kq.some(k => k.loi) ? 'Có file chưa nạp được' : a.cho?.length ? a.cho[0][0] === 'tonxem' ? 'Còn số tồn chờ bạn lưu' : 'Còn một file chờ bạn lưu' : 'Đã nạp xong', than: a.kq.map(k => `<div class="bao ${k.loi ? 'loi' : ''}"><b>${esc(k.ten)}</b><br>${k.loi ? esc(k.loi) : k.chu.map(esc).join('<br>')}</div>`).join('') + (a.canh || []).map(x => `<p class="bao chuy">${esc(x)}</p>`).join(''), chan: a.dang ? '<p class="mo">Giữ app mở đến khi lưu xong.</p>' : `${a.cho?.length ? `<button type="button" class="nut" data-lam="napnot">${a.cho[0][0] === 'tonxem' ? 'Xem số tồn' : 'Xem thay đổi'}</button>` : '<button type="button" class="nut" data-lam="donghop">Xem số</button>'}${a.hoan?.length ? '<button type="button" class="nut xoa" data-lam="hoannap">Hoàn tác lần nạp này</button>' : ''}` }),
   xacnhan: a => ({ ten: a.ten, nut: a.doi.length || a.them ? 'Áp dụng thay đổi' : null, than: a.doi.length ? `<p>${a.dau}</p><div class="scroll"><table><thead><tr><th class="name">Mục</th><th>Đang dùng</th><th>Trong file</th></tr></thead><tbody>${a.doi.slice(0, 120).map(x => `<tr><td class="name">${esc(x[0])}</td><td>${esc(x[1])}</td><td><b>${esc(x[2])}</b></td></tr>`).join('')}</tbody></table></div><p class="mo">Áp dụng cho sổ nạp từ bây giờ. Số các ngày đã nạp giữ nguyên.</p>` : `<p>${a.them || 'File này trùng với dữ liệu đang dùng, không có gì phải đổi.'}</p>`, luu: () => { for (const [b, id, d] of a.ghi) ghi(b, id, d); tin('Đã áp dụng ' + (a.doi.length || '') + ' thay đổi.'); } })
 };
 const gio = l => { if (!l) return ''; const d = new Date(l); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' ngày ' + d.getDate() + '.' + (d.getMonth() + 1); };
@@ -144,18 +144,18 @@ function vanSale(s) {
 /* ---------- Nạp file ---------- */
 async function napFile(files) {
   files = [...files]; if (!files.length) return;
-  const a = { dang: true, kq: [], canh: [], hoan: [] }; moHop('nap', a); let xem = null, tiep = null;
+  const a = { dang: true, kq: [], canh: [], hoan: [] }; moHop('nap', a); const cho = [], tonDong = []; let xem = null;
   for (const f of files) {
     const k = { ten: f.name, chu: ['Đang đọc…'] }; a.kq.push(k); veHop(); await new Promise(r => setTimeout(r, 30));
     try {
-      if (/\.json$/i.test(f.name)) { tiep = docSao(await f.text(), f.name); k.chu = ['Bản sao lưu, chờ bạn xác nhận.']; continue; }
+      if (/\.json$/i.test(f.name)) { cho.push(docSao(await f.text(), f.name)); k.chu = ['Bản sao lưu, chờ bạn xác nhận.']; continue; }
       const sh = await T.docXlsx(await f.arrayBuffer()), ten = sh.map(s => T.sach(s.ten));
-      if (ten.includes('Quy cách bán')) { tiep = soGia(T.docGiaVon(sh), f.name); k.chu = ['File giá vốn, chờ bạn xác nhận.']; continue; }
-      if (ten.includes('Mã khách') && ten.includes('Quy đổi giá vốn')) { tiep = soCauHinh(T.docCauHinh(sh), f.name); k.chu = ['File cấu hình, chờ bạn xác nhận.']; continue; }
+      if (ten.includes('Quy cách bán')) { cho.push(soGia(T.docGiaVon(sh), f.name)); k.chu = ['File giá vốn, chờ bạn xác nhận.']; continue; }
+      if (ten.includes('Mã khách') && ten.includes('Quy đổi giá vốn')) { cho.push(soCauHinh(T.docCauHinh(sh), f.name)); k.chu = ['File cấu hình, chờ bạn xác nhận.']; continue; }
       if (!sh.some(s => s.dong.slice(0, 15).some(r => r.some(x => T.sach(x) === 'Ngày hạch toán')))) {
         let t; try { t = T.docTon(sh); } catch { throw new Error('Không nhận ra file này. App đọc được sổ chi tiết bán hàng Misa, báo cáo tồn kho, file giá vốn và file cấu hình.'); }
-        const ds = t.map(x => ({ ten: T.gonTen(x.ten), nhom: T.nhomCua(x.ten), sl: x.sl, dv: x.dv || 'kg', kgDv: kgDv(x.ten, x.dv || 'kg') })), giu = ds.filter(x => x.nhom !== 'Khác'); if (!giu.length) throw new Error('File tồn kho không có mặt hàng trái cây hay nấm nào.');
-        tiep = ['tonxem', { ds: giu, bo: ds.length - giu.length }]; k.chu = ['File tồn kho, chờ bạn xác nhận.']; continue;
+        const n = T.gopTon(t, () => 1).ds.length; if (!n) throw new Error('File tồn kho không có mặt hàng trái cây hay nấm nào còn tồn.');
+        tonDong.push(...t); k.chu = ['File tồn kho, ' + n + ' mặt hàng, chờ bạn xem rồi lưu.']; continue;
       }
       if (!C().he.length) throw new Error('Chưa có cấu hình phân công, nạp file "Cau hinh nhan vien sale HH.xlsx" trước.');
       const s = T.docSo(sh), ng = T.gopNgay(s, C()); k.chu = [];
@@ -175,8 +175,9 @@ async function napFile(files) {
     } catch (e) { k.loi = e.message || 'Không đọc được file.'; }
   }
   if (xem) S.ngay = xem;
-  a.dang = false; if (S.hop?.ten !== 'nap') return;
-  if (tiep && a.kq.length === 1) return moHop(...tiep); veHop(); if (tiep) tin('Còn một file chờ xác nhận.', 'Mở', () => moHop(...tiep));
+  if (tonDong.length) cho.unshift(['tonxem', T.gopTon(tonDong, kgDv)]); // tính sau cùng để có kg mỗi đơn vị từ sổ vừa nạp
+  a.dang = false; a.cho = cho; if (S.hop?.ten !== 'nap') { if (cho.length) tin('Còn một file chờ bạn lưu.', 'Mở', () => moHop(...cho[0])); return; }
+  if (cho.length && a.kq.length === 1) moHop(...cho[0]); else veHop();
 }
 function soGia(g, ten) {
   const c = cfg('giavon') || { gia: {} }, doi_ = [], moi = {}, w = x => x == null ? 'chưa có' : f0.format(x);
@@ -209,6 +210,7 @@ async function taiSao() {
 const xemNgay = n => { S.ngay = n; S.mo = Object.fromEntries(Object.entries(S.mo).filter(([k]) => !k.startsWith('mh'))); ve(); };
 const LAM = {
   nap: () => $('#chonfile').click(),
+  napnot: () => { const a = S.hop.args, x = a.cho.shift(); moHop(...x, a.cho.length ? { ten: 'nap', args: a } : null); },
   hop: e => { if (!$('#tin button')) $('#tin').innerHTML = ''; const d = e.dataset, ve_ = d.ve && S.hop ? { ten: S.hop.ten, args: S.hop.args, ve: S.hop.ve } : null; moHop(d.hop, d.id ? { id: d.id } : d.cho ? { cho: d.cho } : {}, ve_); },
   donghop: dongHop, vehop: veLai,
   xoahop: () => { const h = HOP[S.hop.ten](S.hop.args || {}); veLai(); h.boXoa(); },
