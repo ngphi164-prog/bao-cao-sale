@@ -497,7 +497,7 @@ function canhBao({ ngays, den, homNay, C, ton, lo, loi, giaban, ng, han = [] }) 
   for (const x of han) if (x.con <= 7 && x.du > Math.max(20, x.kg * .05) && !coHan.has(x.nhom)) {
     coHan.add(x.nhom); const thung = k => so0(x.kg ? k / x.kg * x.thung : 0) + ' thùng';
     them({ khoa: 'han-' + x.nhom + '-' + x.han, loai: 'ton', muc: x.con <= 3 || x.du > x.kg / 2 ? 'do' : 'vang', tien: x.du, ten: x.nhom + ' còn ' + thung(x.kg) + (x.con ? ', hạn tồn ' : ', đã quá hạn tồn ') + ngan(x.han),
-      ct: (x.con ? 'Bán ' + so0(x.suc) + ' kg mỗi ngày thì tới hạn còn dư khoảng ' + thung(x.du) + '.' : 'Kiểm chất lượng rồi quyết định đẩy hay bỏ.') + ' Nhiều nhất là ' + x.lo.slice(0, 2).map(l => so0(l.tong) + ' thùng ' + l.ten).join(' và ') + '.', hang: x.nhom, viec: 'Đẩy ' + thung(x.kg) + ' ' + x.nhom + ' trước ' + ngan(x.han) });
+      ct: (x.con ? 'Bán ' + so0(x.suc) + ' kg mỗi ngày thì tới hạn còn dư khoảng ' + thung(x.du) + '.' : 'Kiểm chất lượng rồi quyết định đẩy hay bỏ.') + ' Nhiều nhất là ' + x.lo.slice(0, 2).map(l => so0(l.tong) + ' thùng ' + l.ten).join(' và ') + '.', hang: x.nhom, viec: x.con ? 'Đẩy ' + thung(x.kg) + ' ' + x.nhom + ' trước ' + ngan(x.han) : 'Kiểm chất lượng ' + thung(x.kg) + ' ' + x.nhom + ' đã quá hạn tồn' });
   }
 
   // hàng tồn

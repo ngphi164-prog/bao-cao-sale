@@ -7,9 +7,9 @@
 'use strict';
 const T = typeof module !== 'undefined' && module.exports ? require('./tinhso.js') : g.TinhSo;
 const { sach, so, iso, ngayCua, luiNgay, cachNgay, tron } = T;
-const KHO = [], LANH = [], CHINH = ['Nho mẫu đơn', 'Dâu tây', 'Lê', 'Hồng giòn', 'Nấm']; let GIAO = '';
-/* Tên kho lấy từ cfg/kho: { chinh: tên kho giao hàng, lanh: [tên các kho lạnh] }. */
-function dungKho(c) { GIAO = c?.chinh || 'chính'; LANH.splice(0, 9, ...(c?.lanh?.length ? c.lanh : ['lạnh 1', 'lạnh 2'])); KHO.splice(0, 9, GIAO, ...LANH); }
+const KHO = [], LANH = [], CHINH = ['Nho mẫu đơn', 'Dâu tây', 'Lê', 'Hồng giòn', 'Nấm', 'Việt quất']; let GIAO = '', HANLANH = 0;
+/* Tên kho lấy từ cfg/kho: { chinh: tên kho giao hàng, lanh: [tên các kho lạnh], hanLanh: số ngày để tối đa ở kho lạnh }. */
+function dungKho(c) { GIAO = c?.chinh || 'chính'; HANLANH = +c?.hanLanh || 0; LANH.splice(0, 9, ...(c?.lanh?.length ? c.lanh : ['lạnh 1', 'lạnh 2'])); KHO.splice(0, 9, GIAO, ...LANH); }
 dungKho();
 const khong = () => Object.fromEntries(KHO.map(k => [k, 0]));
 const ngan = n => +n.slice(8) + '.' + +n.slice(5, 7), f0 = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
@@ -22,6 +22,9 @@ const LOAI = [[/shine\s*muscat|mẫu đơn/i, 'Nho mẫu đơn'], [/strawberr|^d
 const NAM = [[/golden|kim châm vàng/i, 'Nấm kim châm vàng', 5.1], [/enoki|kim châm/i, 'Nấm kim châm', 5], [/baby/i, 'Nấm đùi gà baby', 6], [/king oyster|đùi gà/i, 'Nấm đùi gà', 4], [/brown|nâu/i, 'Nấm nâu', 3],
   [/white|trắng/i, 'Nấm trắng', 3], [/shiitake|đông cô/i, 'Nấm đông cô', 3.5], [/matt|nấm sò/i, 'Nấm sò', 3.2], [/button|nấm mỡ/i, 'Nấm mỡ', 0]];
 const thuc = s => parseFloat(s.replace(',', '.')), kgChu = k => String(k).replace('.', ',') + 'kg';
+/* Việt quất luôn kèm xuất xứ: "Việt quất New Zealand 125g". File không ghi thì nói rõ là chưa có. */
+const XUATXU = [[/new\s*zealand|(?<!\p{L})nzl?(?!\p{L})/iu, 'New Zealand'], [/(?<!\p{L})(?:úc|aus?|australia)(?!\p{L})/iu, 'Úc'], [/(?<!\p{L})(?:mỹ|usa?|america)(?!\p{L})/iu, 'Mỹ'], [/peru/i, 'Peru'], [/chile|chi lê/i, 'Chile'], [/nam phi|south africa|(?<!\p{L})(?:rsa|za)(?!\p{L})/iu, 'Nam Phi'], [/morocc?o|ma rốc/i, 'Ma Rốc'], [/trung quốc|china|(?<!\p{L})(?:cn|tq)(?!\p{L})/iu, 'Trung Quốc'], [/hàn quốc|korea|(?<!\p{L})kr(?!\p{L})/iu, 'Hàn Quốc']];
+const tenQuat = s => { const x = XUATXU.find(([re]) => re.test(s)), g_ = /(\d+)\s*gr?(?![\p{L}\d])/iu.exec(s)?.[1]; return 'Việt quất ' + (x ? x[1] : 'chưa ghi xuất xứ') + (g_ ? ' ' + g_ + 'g' : ''); };
 /* { nhom, ten, kg: kg mỗi thùng, goi: số hộp hoặc gói mỗi thùng nếu biết }. null = không phải hàng bán (hàng mẫu, dòng chi phí). */
 function maHang(goc) {
   const s = sach(goc).replace(/\s+/g, ' '); if (!s || BOQUA.test(s)) return null;
@@ -36,6 +39,7 @@ function maHang(goc) {
   else if (nhom === 'Hồng giòn') { const c = /size\s*(\d?[SMLD])(?!\p{L})/iu.exec(s); if (c) ten = 'Hồng size ' + c[1].toUpperCase(); kg ||= 10; }
   else if (nhom === 'Nấm') { const n = NAM.find(([re]) => re.test(s)); if (n) { ten = n[1] + (n[1] === 'Nấm kim châm' && g_ ? ' ' + g_ + 'g' : n[1] === 'Nấm đùi gà baby' && kg === 4 ? ' 4kg' : ''); kg ||= n[2]; } }
   else if (nhom === 'Táo') { if (/kr apple|táo hàn/i.test(s)) ten = 'Táo Hàn Quốc'; else if (/gala|poland/i.test(s)) { const n = /(?<!\p{L})pl(?!\p{L})|poland|ba lan/iu.test(s) ? 'Ba Lan' : /(?<!\p{L})usa?(?!\p{L})|mỹ/iu.test(s) ? 'Mỹ' : ''; if (n && co) { ten = 'Táo Gala ' + n + ' size ' + co; kg ||= 18; } } }
+  else if (nhom === 'Việt quất') ten = tenQuat(s);
   if (!kg && g_) kg = g_ / 1000;
   return { nhom, ten, kg, goi };
 }
@@ -46,7 +50,7 @@ const hoCua = ten => ten.startsWith('Nho mẫu đơn') ? ten.split(',').slice(0,
 const ngayLo = (v, he) => { const n = ngayCua(v, he); if (n) return n; const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2})(?!\d)/.exec(sach(v)); return m ? iso(2000 + +m[3], +m[2], +m[1]) : null; };
 const THANG = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 /* Một dòng lưu: [nhóm, tên, kg, gói, lô, hạn, đầu, nhập, xuất, cuối, nguồn, cờ]. Cờ 1: file để trống số cuối. */
-const DONG = r => ({ nhom: r[0], ten: r[1], kg: r[2], goi: r[3], lo: r[4], han: r[5], dau: r[6], nhap: r[7], xuat: r[8], cuoi: r[9], nguon: r[10], co: r[11], thuc: r[12] });
+const DONG = r => ({ nhom: r[0], ten: r[0] === 'Việt quất' ? tenQuat(r[1]) : r[1], kg: r[2], goi: r[3], lo: r[4], han: r[5], dau: r[6], nhap: r[7], xuat: r[8], cuoi: r[9], nguon: r[10], co: r[11], thuc: r[12] });
 
 /* File kiểm kê mỗi ngày của kho giao hàng: mỗi dòng một lô, cột Inventory, In, Out, Closing. */
 function docGiao(s) {
@@ -153,7 +157,7 @@ function tinhKho(ds) {
       for (const r of ds_) {
         const x = lay(r); x.ton[k] += r.cuoi; x.tong += r.cuoi; x.kgTon += r.cuoi * r.kg; x.kgKho[k] += r.cuoi * r.kg; if (!x.goi && r.goi) x.goi = r.goi; if (!x.kg) x.kg = r.kg; x.dau += nay ? r.co ? 0 : r.dau : r.cuoi;
         if (nay && k === GIAO) { x.ban += r.xuat; x.kgBan += r.xuat * r.kg; } else if (nay) x.moi += r.nhap;
-        if (r.cuoi > 0) { const han = r.han || (r.lo && (soNgay.get(r.ten) ?? soNgay.get('|' + r.nhom)) ? luiNgay(r.lo, soNgay.get(r.ten) ?? soNgay.get('|' + r.nhom)) : null), kh = r.ten + '|' + r.lo, y = lo.get(kh) || lo.set(kh, { ten: r.ten, nhom: r.nhom, lo: r.lo, han, ton: {}, tong: 0, kg: 0 }).get(kh); y.ton[k] = (y.ton[k] || 0) + r.cuoi; y.tong += r.cuoi; y.kg += r.cuoi * r.kg; }
+        if (r.cuoi > 0) { const han = r.han || (r.lo && k !== GIAO && HANLANH ? luiNgay(r.lo, HANLANH) : r.lo && (soNgay.get(r.ten) ?? soNgay.get('|' + r.nhom)) ? luiNgay(r.lo, soNgay.get(r.ten) ?? soNgay.get('|' + r.nhom)) : null), kh = r.ten + '|' + r.lo + '|' + han, y = lo.get(kh) || lo.set(kh, { ten: r.ten, nhom: r.nhom, lo: r.lo, han, ton: {}, tong: 0, kg: 0 }).get(kh); y.ton[k] = (y.ton[k] || 0) + r.cuoi; y.tong += r.cuoi; y.kg += r.cuoi * r.kg; }
       }
     }
     if (co4) { for (const r of ra[i]) if (r.sl) { const x = m.get(r.ten); x.thang += r.sl; x.ban += r.sl; x.kgBan += r.sl * x.kg; } for (const [ten, q] of vao[i]) if (q) m.get(ten).moi += q; }
@@ -203,6 +207,6 @@ const tonGiao = (q, ngay = q.moiGiao) => ngay ? q.theo.get(ngay).ds.filter(x => 
 /* Số tồn để cảnh báo: kho giao hàng theo file mới nhất, trừ khi người dùng tự nhập số mới hơn. */
 const tonDung = (q, ton) => !q.moiGiao || ton.some(x => x.ngay > q.moiGiao) ? ton : tonGiao(q);
 
-const KhoHang = { get GIAO() { return GIAO; }, dungKho, KHO, LANH, CHINH, maHang, hoCua, docKho, ghepKho, keKho, tinhKho, nhomKho, duHan, tonGiao, tonDung };
+const KhoHang = { get GIAO() { return GIAO; }, get HANLANH() { return HANLANH; }, dungKho, KHO, LANH, CHINH, maHang, hoCua, docKho, ghepKho, keKho, tinhKho, nhomKho, duHan, tonGiao, tonDung };
 if (typeof module !== 'undefined' && module.exports) module.exports = KhoHang; else g.KhoHang = KhoHang;
 })(typeof self !== 'undefined' ? self : this);

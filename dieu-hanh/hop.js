@@ -153,7 +153,7 @@ function vanTong(n, m) {
   const d = D.ngay.get(n), x = khoKQ().theo.get(m), g = KH.nhomKho(x), nn = nhipNhom() || {}, w = v => sl(v).replace(/^-/, '−'), p = vanBaoCao(n).split('\n\n');
   const ton = ['Tồn ba kho, kiểm sáng ' + ngan(m), 'Ngày ' + banNgay(x) + ' xuất ' + w(g.tong.ban) + ' thùng, còn ' + sl(g.tong.tong) + ' thùng.', ...g.chinh.map(y => '- ' + y.nhom + ': xuất ' + w(y.ban) + ', còn ' + sl(y.tong) + ' thùng' + (nn[y.nhom] > 0 ? ', đủ bán ' + sl(y.kgTon / nn[y.nhom]) + ' ngày' : ''))];
   for (const [k, c] of Object.entries(x.cu)) ton.push('Ngày này không có số của kho ' + k + ', app dùng số sáng ' + ngan(c) + '.'); if (x.thieu.length) ton.push('Chưa có số của kho ' + x.thieu.join(', ') + '.');
-  const h = hanKho(m).filter(y => y.con <= 7 && y.du > 20).slice(0, 5), lo = ['Lô cần đẩy trước', ...(h.length ? h.map(y => '- ' + y.nhom + ': ' + sl(y.thung) + ' thùng, hạn tồn ' + ngan(y.han) + ', dư khoảng ' + sl(Math.max(1, Math.round(y.du / y.kg * y.thung))) + ' thùng') : ['Không có lô nào sắp tới hạn tồn.'])];
+  const h = hanKho(m).filter(y => y.con <= 7 && y.du > 20).slice(0, 5), lo = ['Lô cần đẩy trước', ...(h.length ? h.map(y => '- ' + y.nhom + ': ' + sl(y.thung) + ' thùng, ' + (y.con ? 'hạn tồn ' + ngan(y.han) + ', dư khoảng ' + sl(Math.max(1, Math.round(y.du / y.kg * y.thung))) + ' thùng' : 'đã quá hạn tồn ' + ngan(y.han))) : ['Không có lô nào sắp tới hạn tồn.'])];
   const lech = khoMisa(x, g).filter(r => r.lech).sort((a, b) => Math.abs(b.c) - Math.abs(a.c)).slice(0, 3).map(r => '\n- ' + r.nhom + ': kho xuất ' + w(r.a) + ' kg, Misa ghi ' + w(r.b) + ' kg, cần hỏi kho').join('');
   const muc = ['Bán ra ngày ' + ngan(n) + ' theo sổ Misa' + (d.dodang ? ', số tạm tính đến ' + gioPhut(d.luc) : d.tam ? ', số tạm tính' : '') + p[1].replace(/^[^\n]*/, ''), p[2], ton.join('\n'), lo.join('\n'), p[3], p[4] + lech, p[5]];
   return ['Báo cáo tổng thể sáng ' + ngan(m) + ' (' + thuNho(m) + ')', ...muc.map((s, i) => i + 1 + '. ' + s.replace(/^\d+\. /, '')), ...p.slice(6)].join('\n\n');
@@ -164,7 +164,7 @@ function vanKho(n) {
   const x = khoKQ().theo.get(n); if (!x) return 'Chưa có số tồn kho.';
   const g = KH.nhomKho(x), t = g.tong, w = v => sl(v).replace(/^-/, '−'), noi = y => KH.KHO.filter(k => y.ton[k]).map(k => k + ' ' + sl(y.ton[k])).join(', ') || 'hết hàng', ra = ['Tồn kho sáng ' + ngan(n) + ' (' + thuNho(n) + ')', (x.tinhBan ? 'Ngày ' + banNgay(x) + ' bán ' + w(t.ban) + ' thùng, còn ' : 'Còn ') + sl(t.tong) + ' thùng.'];
   for (const y of g.chinh) { ra.push('', y.nhom + ': ' + (x.tinhBan ? 'bán ' + w(y.ban) + ', ' : '') + 'còn ' + sl(y.tong) + ' thùng'); for (const z of y.ds) ra.push('- ' + tenGon(z, 'Nho ') + ': ' + (x.tinhBan ? 'bán ' + w(z.ban) + ', ' : '') + 'còn ' + sl(z.tong) + ' (' + noi(z) + ')'); }
-  const h = hanKho(n).filter(y => y.con <= 7 && y.du > 20); if (h.length) { ra.push('', 'Lô cần đẩy trước:'); for (const y of h.slice(0, 5)) ra.push('- ' + y.nhom + ': ' + sl(y.thung) + ' thùng, hạn tồn ' + ngan(y.han)); }
+  const h = hanKho(n).filter(y => y.con <= 7 && y.du > 20); if (h.length) { ra.push('', 'Lô cần đẩy trước:'); for (const y of h.slice(0, 5)) ra.push('- ' + y.nhom + ': ' + sl(y.thung) + ' thùng, ' + (y.con ? '' : 'đã quá ') + 'hạn tồn ' + ngan(y.han)); }
   return ra.join('\n');
 }
 
