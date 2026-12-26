@@ -1,7 +1,7 @@
 /* Hộp thoại, nạp file, soạn tin và mọi thao tác bấm của app Điều hành bán hàng. */
 {
 'use strict';
-const { T, KH, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, heSo, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
+const { soTuan, T, KH, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, heSo, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
 const hopEl = $('#hop');
 const SALE = () => [...new Set(C().he.map(h => h.sale))].filter(Boolean), KENH = () => C().he.map(h => h.ten);
 const HANG = () => { const m = new Map(); for (const d of tatCa().slice(0, 45)) for (const h of d.H) m.set(T.gonTen(h).toLowerCase(), T.gonTen(h)); for (const [ten] of cfg('quydoi')?.ds || []) if (!m.has(ten.toLowerCase())) m.set(ten.toLowerCase(), ten); return [...m.values()].sort((a, b) => a.localeCompare(b, 'vi')); };
@@ -36,13 +36,13 @@ const DV = ['kg', 'Hộp', 'Thùng', 'Gói', 'Trái', 'Túi'], MUC = [['gap', 'G
 /* Bảng lịch một tháng: bấm một ngày, một tuần hoặc cả tháng. Ở trang Bán hàng mới có tuần và tháng. */
 function bangLich(a) {
   const ca = S.tab === 'ban-hang', hn = homNay(), d1 = a.t + '-01', het = hetKy('thang', d1), n = ngayXem(), ky = ca ? S.ky : 'ngay', tu = dauKy(ky, n), den = hetKy(ky, n), ds = T.chuoiNgay(T.dauTuan(d1), hetKy('tuan', het)), dauSo = [...D.ngay.keys()].sort()[0] || hn;
-  canNgay(ds.concat(T.luiNgay(d1, -1))); let o = `${ca ? '<span></span>' : ''}${ds.slice(0, 7).map(x => `<span class="t">${THN[T.thuCua(x)]}</span>`).join('')}`;
+  canNgay(ds.concat(T.luiNgay(d1, -1))); let o = `<span></span>${ds.slice(0, 7).map(x => `<span class="t">${THN[T.thuCua(x)]}</span>`).join('')}`;
   for (let i = 0; i < ds.length; i += 7) {
-    const w = ds.slice(i, i + 7); if (ca) o += `<button type="button" class="w" data-lam="chonky" data-v="tuan" data-n="${w[0]}" aria-label="Xem cả tuần ${ngan(w[0])}–${ngan(w[6])}" ${w[0] > hn ? 'disabled' : ''}>Tuần</button>`;
+    const w = ds.slice(i, i + 7); o += !ca ? `<span class="w">${soTuan(w[0])}</span>` : `<button type="button" class="w" data-lam="chonky" data-v="tuan" data-n="${w[0]}" aria-label="${soTuan(w[0])}. Xem cả tuần ${ngan(w[0])}–${ngan(w[6])}" ${w[0] > hn ? 'disabled' : ''}>${soTuan(w[0])}</button>`;
     for (const x of w) { const co = D.ngay.has(x); o += x.slice(0, 7) !== a.t ? '<span></span>' : `<button type="button" class="${[co ? 'co' : '', x >= tu && x <= den ? 'trong' : '', ky === 'ngay' && x === n ? 'on' : '', x === hn ? 'nay' : ''].join(' ')}" data-lam="chonky" data-v="ngay" data-n="${x}" aria-label="${thu(x)} ${ngan(x)}" ${x > hn ? 'disabled' : ''}><b>${+x.slice(8)}</b><small>${co ? f1.format(kgCua(x) / 1000) : ''}</small></button>`; }
   }
   const coThang = [...D.ngay.keys()].some(x => x.startsWith(a.t));
-  return { ten: 'Chọn ngày', than: `<div class="lthang"><button type="button" data-lam="lichdoi" data-n="${T.luiNgay(d1, -1).slice(0, 7)}" aria-label="Tháng trước" ${T.luiNgay(d1, -1) < dauSo ? 'disabled' : ''}>${ic('trai')}</button><b>Tháng ${+a.t.slice(5)}/${a.t.slice(0, 4)}</b><button type="button" data-lam="lichdoi" data-n="${T.luiNgay(het, 1).slice(0, 7)}" aria-label="Tháng sau" ${het >= hn ? 'disabled' : ''}>${ic('phai')}</button></div><div class="lichn ${ca ? 'tam' : ''}">${o}</div><p class="mo nho">Số nhỏ là tấn hàng đã bán. Ngày chữ mờ là chưa có sổ.</p>`,
+  return { ten: 'Chọn ngày', than: `<div class="lthang"><button type="button" data-lam="lichdoi" data-n="${T.luiNgay(d1, -1).slice(0, 7)}" aria-label="Tháng trước" ${T.luiNgay(d1, -1) < dauSo ? 'disabled' : ''}>${ic('trai')}</button><b>Tháng ${+a.t.slice(5)}/${a.t.slice(0, 4)}</b><button type="button" data-lam="lichdoi" data-n="${T.luiNgay(het, 1).slice(0, 7)}" aria-label="Tháng sau" ${het >= hn ? 'disabled' : ''}>${ic('phai')}</button></div><div class="lichn tam">${o}</div><p class="mo nho">Số nhỏ là tấn hàng đã bán. Ngày chữ mờ là chưa có sổ.</p>`,
     chan: `${ca && coThang ? `<button type="button" class="nut" data-lam="chonky" data-v="thang" data-n="${d1}">Xem cả tháng ${+a.t.slice(5)}</button>` : ''}<button type="button" class="nut phu" data-lam="chonky" data-v="ngay" data-n="${moiNhat() || hn}">Ngày mới nhất</button>` };
 }
 /* Bảng chi tiết khi bấm vào một con số. a.l: sp mặt hàng, ng kênh hoặc sale, si khách sỉ, lech số lệch dâu, kho tồn kho. */
