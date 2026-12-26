@@ -797,15 +797,16 @@ Kiểm chất lượng {} {} đã quá hạn tồn => Check the quality of {} {}
 Số bán và ký gửi => Sales and consignment
 Số bán và ký gửi {} => Sales and consignment, {}
 Ký gửi tạm tính => Est. consignment
-Ký gửi tạm tính của dâu: {}, bằng số hộp kho xuất trừ số hộp Misa ghi. => Estimated strawberry consignment, {}: boxes shipped minus boxes in Misa.
+Ký gửi tạm tính của dâu {} = kho xuất − kênh trực tiếp − khách sỉ. => Estimated strawberry consignment, {} = shipped − direct channels − wholesale.
+Số âm là Misa ghi bán nhiều hơn kho xuất. => Negative means Misa shows more sold than was shipped.
 Không cộng vào số bán. => Not added to sales.
-Dâu {}g Misa ghi nhiều hơn kho {} hộp nên tính là 0. => Strawberry {}g: Misa shows {} more boxes than were shipped, so it counts as 0.
 tạm tính => (est.)
 Nạp sổ Misa ngày {} để tính lượng ký gửi. => Load the Misa ledger for {} to estimate consignment.
-Ký gửi tạm tính là kho xuất trừ Misa ghi, vì kênh ký gửi không ghi sổ Misa mỗi ngày. => Estimated consignment is warehouse shipments minus the Misa ledger, because consignment is not booked in Misa daily.
-Mới có {} ngày đủ cả file kho lẫn sổ Misa. Càng nhiều ngày thì số càng sát, vì hàng ra kho hôm trước có thể ghi sổ hôm sau. => Only {} day(s) have both warehouse files and a ledger. More days make this more accurate, because goods shipped one day can be booked the next.
-Misa ghi nhiều hơn kho xuất: {}. Các nhóm này tính ký gửi là 0. => Misa shows more than the warehouses shipped: {}. Consignment counts as 0 for these groups.
-Ký gửi tạm tính {}, kho xuất trừ Misa: {} => Estimated consignment {}, warehouse minus Misa: {}
+Ký gửi tạm tính = kho xuất − kênh trực tiếp − khách sỉ. => Estimated consignment = shipped − direct channels − wholesale.
+Số đỏ là Misa ghi bán nhiều hơn kho xuất. Hàng ra kho hôm trước có thể ghi sổ hôm sau, nên xem dòng cộng. => Red means Misa shows more sold than was shipped. Goods shipped one day can be booked the next, so read the total line.
+Không gồm hàng tặng. => Excludes free goods.
+Dâu {}g => Strawberry {}g
+Ký gửi tạm tính {}, kho xuất trừ số bán: {} => Estimated consignment {}, shipped minus sold: {}
 Kho xuất => Shipped
 Misa ghi => In Misa
 Sổ Misa ngày này chưa đủ đơn. => The Misa ledger for this day is not complete yet.
@@ -858,7 +859,6 @@ Ngày {} xuất {} thùng, còn {} thùng. => {}: {} cartons out, {} left.
 {}: {} thùng, hạn tồn {}, dư khoảng {} thùng => {}: {} cartons, stock limit {}, about {} left over
 Không có lô nào sắp tới hạn tồn. => No batch is close to its stock limit.
 Chưa có số của kho {}. => No numbers yet for warehouse {}.
-{}: kho xuất {} kg, Misa ghi {} kg, cần hỏi kho => {}: {} kg left the warehouses, Misa shows {} kg, ask the warehouse
 Tồn kho sáng {} ({}) => Stock on the morning of {} ({})
 Ngày {} bán {} thùng, còn {} thùng. => {}: {} cartons sold, {} left.
 Còn {} thùng. => {} cartons left.
@@ -985,7 +985,7 @@ function tim_(c) {
   if (c.endsWith('…')) { const d = c.slice(0, -1).trim(); for (const [v, e] of rieng) if (v.startsWith(d)) return [ngan_(e, c.length), true]; for (const g of go) if (g.startsWith(d)) { const e = tim(g)[0]; return [e === g ? c : ngan_(e, c.length), true]; } }
   const h = hang(c, go.has(c)); if (h) return [h, true];
   const q = so(c); if (!conVi(q)) return [q, true];
-  const t = /^([^,;]+?) ((?:[\d.]+(?:,\d+)?)(?: (?:kg|hộp|gói|thùng|trái|túi|vỉ|ống|tr|tỷ|nghìn|đ))?)$/i.exec(c); if (t) { const [a, b] = tim(t[1]); if (b) return [a + ' ' + so(t[2]), true]; }
+  const t = /^([^,;]+?) (−?(?:[\d.]+(?:,\d+)?)(?: (?:kg|hộp|gói|thùng|trái|túi|vỉ|ống|tr|tỷ|nghìn|đ))?)$/i.exec(c); if (t) { const [a, b] = tim(t[1]); if (b) return [a + ' ' + so(t[2]), true]; }
   const t2 = /^([\d.]+(?:,\d+)? (?:kg|hộp|gói|thùng|trái|túi|vỉ|ống)) (\p{L}.+)$/iu.exec(c); if (t2) { const [a, b] = tim(t2[2]); if (b) return [so(t2[1]) + ' ' + a, true]; }
   for (const [tach, phan] of [[CAU_, true], [/(?<=;)\s+/, false], [/(?<=,)\s+/, false]]) {
     const a = c.split(tach); if (a.length < 2) continue;
