@@ -77,6 +77,26 @@ Ngày lễ, chữ đỏ: => Holidays, in red:
 Xem số lượng từng mặt hàng => Show quantity by item
 Chi tiết kênh => Channel details
 Tất cả kênh => All channels
+Kênh, cửa hàng => Channel, store
+Chọn kênh => Choose a channel
+Tìm kênh, cửa hàng, bạn sale => Find a channel, store or salesperson
+Theo bạn sale => By salesperson
+Các kênh của {} => {=}'s channels
+Cả kênh {} => All of {=}
+{} cửa hàng => {} store(s)
+{} khách => {} customer(s)
+{} kho chung => {} shared warehouse(s)
+gần nhất {} => last order {}
+Cửa hàng có đặt hàng trong {} ngày gần đây. => Stores that ordered in the last {} days.
+Đặt gần nhất {}. => Last order {}.
+Các kênh này không có đơn trong tuần. => These channels had no orders this week.
+Cửa hàng này không đặt hàng trong tuần. => This store ordered nothing this week.
+Khách này không đặt hàng trong tuần. => This customer ordered nothing this week.
+Bấm vào một mặt hàng để so với các cửa hàng khác. => Tap an item to compare with the other stores.
+Bấm vào một mặt hàng để so với các khách khác. => Tap an item to compare with the other customers.
+Bấm vào một cửa hàng để xem mọi mặt hàng. => Tap a store to see all its items.
+Bấm vào một khách để xem mọi mặt hàng. => Tap a customer to see all their items.
+Không tìm thấy kênh hay cửa hàng nào. => No channel or store found.
 Xuất Excel => Export to Excel
 Đã xuất file Excel. => Excel file exported.
 Chưa xuất được file Excel, thử lại sau ít phút. => The Excel file could not be exported. Try again in a few minutes.
