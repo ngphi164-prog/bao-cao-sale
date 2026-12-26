@@ -1,7 +1,7 @@
 /* Hộp thoại, nạp file, soạn tin và mọi thao tác bấm của app Điều hành bán hàng. */
 {
 'use strict';
-const { T, KH, khoKQ, hanKho, nhipNhom, banNgay, khoMisa, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
+const { T, KH, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
 const hopEl = $('#hop');
 const SALE = () => [...new Set(C().he.map(h => h.sale))].filter(Boolean), KENH = () => C().he.map(h => h.ten);
 const HANG = () => { const m = new Map(); for (const d of tatCa().slice(0, 45)) for (const h of d.H) m.set(T.gonTen(h).toLowerCase(), T.gonTen(h)); for (const [ten] of cfg('quydoi')?.ds || []) if (!m.has(ten.toLowerCase())) m.set(ten.toLowerCase(), ten); return [...m.values()].sort((a, b) => a.localeCompare(b, 'vi')); };
@@ -154,7 +154,7 @@ function vanTong(n, m) {
   const ton = ['Tồn ba kho, kiểm sáng ' + ngan(m), 'Ngày ' + banNgay(x) + ' xuất ' + w(g.tong.ban) + ' thùng, còn ' + sl(g.tong.tong) + ' thùng.', ...g.chinh.map(y => '- ' + y.nhom + ': xuất ' + w(y.ban) + ', còn ' + sl(y.tong) + ' thùng' + (nn[y.nhom] > 0 ? ', đủ bán ' + sl(y.kgTon / nn[y.nhom]) + ' ngày' : ''))];
   for (const [k, c] of Object.entries(x.cu)) ton.push('Ngày này không có số của kho ' + k + ', app dùng số sáng ' + ngan(c) + '.'); if (x.thieu.length) ton.push('Chưa có số của kho ' + x.thieu.join(', ') + '.');
   const h = hanKho(m).filter(y => y.con <= 7 && y.du > 20).slice(0, 5), lo = ['Lô cần đẩy trước', ...(h.length ? h.map(y => '- ' + y.nhom + ': ' + sl(y.thung) + ' thùng, ' + (y.con ? 'hạn tồn ' + ngan(y.han) + ', dư khoảng ' + sl(Math.max(1, Math.round(y.du / y.kg * y.thung))) + ' thùng' : 'đã quá hạn tồn ' + ngan(y.han))) : ['Không có lô nào sắp tới hạn tồn.'])];
-  const lech = khoMisa(x, g).filter(r => r.lech).sort((a, b) => Math.abs(b.c) - Math.abs(a.c)).slice(0, 3).map(r => '\n- ' + r.nhom + ': kho xuất ' + w(r.a) + ' kg, Misa ghi ' + w(r.b) + ' kg, cần hỏi kho').join('');
+  const kgk = kyGuiKho(m), kgui = (kgk?.ds || []).filter(r => r.kg >= 1), lech = (kgui.length ? '\n- Ký gửi tạm tính ' + banNgay(kgk) + ', kho xuất trừ Misa: ' + kgui.map(r => r.nhom + ' ' + sl(r.kg) + ' kg').join(', ') : '') + (kgk?.ds || []).filter(r => r.lech).map(r => '\n- ' + r.nhom + ': kho xuất ' + w(r.a) + ' kg, Misa ghi ' + w(r.b) + ' kg, cần hỏi kho').join('');
   const muc = ['Bán ra ngày ' + ngan(n) + ' theo sổ Misa' + (d.dodang ? ', số tạm tính đến ' + gioPhut(d.luc) : d.tam ? ', số tạm tính' : '') + p[1].replace(/^[^\n]*/, ''), p[2], ton.join('\n'), lo.join('\n'), p[3], p[4] + lech, p[5]];
   return ['Báo cáo tổng thể sáng ' + ngan(m) + ' (' + thuNho(m) + ')', ...muc.map((s, i) => i + 1 + '. ' + s.replace(/^\d+\. /, '')), ...p.slice(6)].join('\n\n');
 }
