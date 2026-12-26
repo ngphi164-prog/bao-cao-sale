@@ -20,7 +20,7 @@ const maMoi = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 const khongDau = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 const doiDo = (moi, cu) => cu > 0 ? moi / cu - 1 : null;
 /* Mức tăng giảm: mũi tên kèm chữ, không chỉ dựa vào màu. */
-const chenh = (x, cu) => x == null ? (cu === 0 ? '<span class="do_">tuần trước không bán</span>' : '') : Math.abs(x) < .005 ? '<span class="do_">bằng tuần trước</span>'
+const chenh = (x, cu) => x == null ? (cu === 0 ? '<span class="do_">kỳ trước không bán</span>' : '') : Math.abs(x) < .005 ? '<span class="do_">bằng kỳ trước</span>'
   : x > 0 ? `<span class="do_ len">${ic('len')}${x >= 2 ? 'gấp ' + f0.format(x + 1) + ' lần' : 'tăng ' + pt(x)}</span>` : `<span class="do_ xuong">${ic('xuong')}giảm ${pt(-x)}</span>`;
 
 const chGon = x => x >= 2 ? 'gấp ' + f0.format(x + 1) : (x >= 0 ? '+' : '−') + pt(Math.abs(x)); // dạng ngắn cho bảng
@@ -142,7 +142,12 @@ const BAC = { gap: 0, quantrong: 1, thuong: 2 };
 const chuaSoVi = k => k.kieu === 'ngay' && k.dodang.length ? 'Sổ nạp lúc ' + gioPhut(k.ngays[0].luc) + ', chưa đủ ngày nên chưa so với tuần trước.' : k.thieuTruoc.length ? 'Cần thêm sổ ' + k.thieuTruoc.slice(0, 5).map(ngan).join(', ') + (k.thieuTruoc.length > 5 ? '…' : '') + ' để so.' : 'Chưa đủ sổ để so.';
 
 /* ---------- Mảnh giao diện dùng lại ---------- */
-const ngayChon = (n, them = '') => `<div class="ngaychon"><button data-lam="lui" aria-label="Lùi một ngày">${ic('trai')}</button><label>${thu(n)}, ${ngan(n)}<input type="date" id="chonngay" value="${n}" max="${homNay()}" aria-label="Chọn ngày"></label><button data-lam="toi" aria-label="Tới một ngày" ${n >= homNay() ? 'disabled' : ''}>${ic('phai')}</button>${them}</div>`;
+/* Đầu kỳ, cuối kỳ của một ngày; ngày cuối có sổ trong kỳ là ngày được chọn khi xem cả tuần hoặc cả tháng. */
+const dauKy = (ky, n) => ky === 'tuan' ? T.dauTuan(n) : ky === 'thang' ? n.slice(0, 8) + '01' : n;
+const hetKy = (ky, n) => ky === 'tuan' ? T.luiNgay(T.dauTuan(n), 6) : ky === 'thang' ? T.luiNgay(T.luiNgay(n.slice(0, 8) + '01', 31).slice(0, 8) + '01', -1) : n;
+const cuoiKy = (ky, n) => { const h = hetKy(ky, n), ds = T.chuoiNgay(dauKy(ky, n), h > homNay() ? homNay() : h).reverse(); return ds.find(x => D.ngay.has(x)) || ds[0] || n; };
+const tenKy = (ky, n) => ky === 'tuan' ? 'Tuần ' + ngan(dauKy(ky, n)) + '–' + ngan(hetKy(ky, n)) : ky === 'thang' ? 'Tháng ' + +n.slice(5, 7) + '/' + n.slice(0, 4) : thu(n) + ', ' + ngan(n);
+const ngayChon = (n, them = '', ky = 'ngay') => { const g = { ngay: 'ngày', tuan: 'tuần', thang: 'tháng' }[ky]; return `<div class="ngaychon"><button data-lam="lui" data-v="${ky}" aria-label="Lùi một ${g}">${ic('trai')}</button><button class="moichon" data-lam="lich" aria-haspopup="dialog">${ic('nay')}<span>${tenKy(ky, n)}</span></button><button data-lam="toi" data-v="${ky}" aria-label="Tới một ${g}" ${hetKy(ky, n) >= homNay() ? 'disabled' : ''}>${ic('phai')}</button>${them}</div>`; };
 const nutChon = (ten, dang, ds) => `<div class="chon" role="group" aria-label="${{ ky: 'Kỳ xem', xep: 'Cách xếp', kieu: 'Cách xem', tuan: 'Xem theo', tdo: 'Đo bằng', kdo: 'Đo bằng', loc: 'Lọc việc' }[ten] || ten}">${ds.map(([k, t]) => `<button data-lam="chon" data-k="${ten}" data-v="${k}" aria-pressed="${k === dang}">${t}</button>`).join('')}</div>`;
 const cotNgay = (n) => {
   const moi = moiNhat(), cuoi = moi && n <= moi && T.cachNgay(n, moi) < 14 ? moi : n, ds = T.chuoiNgay(T.luiNgay(cuoi, -13), cuoi), so = T.luiNgay(n, -7), v = ds.map(x => D.ngay.has(x) ? kgCua(x) : null), max = Math.max(...v.map(x => x || 0), 1);
@@ -192,7 +197,7 @@ function veNen() {
 /* ---------- Trang 2: Bán hàng ---------- */
 function veBanHang() {
   const n = ngayXem(), k = kyXem(S.ky, n), co = k.co.length > 0, nh = k.nhom.filter(x => x.kg > 0), max = Math.max(...k.nhom.map(x => Math.max(x.kg, x.truoc || 0)), 1), dau = nh[0];
-  return `<section class="bang"><div class="rong">${ngayChon(n)}${nutChon('ky', S.ky, [['ngay', 'Ngày'], ['tuan', 'Tuần'], ['thang', 'Tháng']])}
+  return `<section class="bang"><div class="rong">${ngayChon(n, '', S.ky)}${nutChon('ky', S.ky, [['ngay', 'Ngày'], ['tuan', 'Tuần'], ['thang', 'Tháng']])}
   <h1>${!co ? 'Chưa có sổ trong kỳ này' : dau ? esc(dau.nhom) + ' bán nhiều nhất, ' + sl(dau.kg) + ' kg' : 'Không có hàng bán ra'}</h1>
   <p>${co ? k.ten + (S.ky === 'ngay' ? '' : ', đến ' + ngan(k.co[k.co.length - 1])) + (k.thieu.length ? '. Thiếu sổ ' + k.thieu.slice(0, 6).map(ngan).join(', ') : '') + (S.ky !== 'ngay' && k.dodang.length && !k.co.includes(k.dodang[0]) ? '. Chưa gồm ' + ngan(k.dodang[0]) + ' vì chưa hết ngày' : '') + '. ' + (k.gt ? 'Vạch trắng là ' + k.soVoi + '.' : chuaSoVi(k)) : 'Nạp sổ Misa để xem số.'}</p>
   ${co ? `<ul class="thanhn">${nh.slice(0, 8).map(x => `<li>${hinh(x.nhom)}<span class="t">${esc(x.nhom)}</span><span class="v">${sl(x.kg)} <small>kg${x.truoc != null && x.truoc > 0 ? ', ' + chGon(x.kg / x.truoc - 1) : ''}</small></span><span class="ray"><i style="width:${x.kg / max * 100}%"></i>${x.truoc ? `<u style="left:calc(${x.truoc / max * 100}% - 2px)"></u>` : ''}</span></li>`).join('')}</ul>` : `<div class="hanh"><button class="nut" data-lam="nap">${ic('nap')}Nạp sổ Misa</button></div>`}</div></section>${khongKho()}
@@ -439,5 +444,5 @@ let henTin = 0;
 /* Thông báo phải nằm trong hộp thoại khi hộp đang mở, nếu không nút Hoàn tác bị lớp phủ che. */
 const datTin = () => { const h = $('#hop'); (h.open ? h : document.body).append($('#tin')); };
 function tin(chu, nut, lam) { const t = $('#tin'); t.innerHTML = `<div><span>${esc(chu)}</span>${nut ? `<button>${esc(nut)}</button>` : ''}</div>`; if (nut) $('button', t).onclick = () => { t.innerHTML = ''; lam(); }; t.onclick = e => { if (!e.target.closest('button')) t.innerHTML = ''; }; datTin(); clearTimeout(henTin); henTin = setTimeout(() => t.innerHTML = '', nut ? 9000 : 5000); }
-window.DH = { doi_: doi, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, tenGon, gioPhut, T, KH, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, hinh, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, BUOC, $, $$, THN, muc };
+window.DH = { doi_: doi, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, gioPhut, T, KH, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, hinh, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, BUOC, $, $$, THN, muc };
 }
