@@ -220,15 +220,23 @@ function veTuan(n) {
   ${b ? '' : `<p class="mo" style="margin-bottom:10px">${chuaSoVi(k)}</p>`}<div class="scroll"><table class="tuan"><thead><tr><th class="name">${tenC}</th>${cot.map((c, i) => `<th${c.cu ? ' class="cu"' : ''}>${c.ten}<br><span class="ng">${c.phu}</span></th>${b && i === 1 ? '<th>Chênh</th><th class="cp">%</th>' + (dat ? '<th>Đạt<br>target</th>' : '') : ''}`).join('')}</tr></thead><tbody><tr class="tong">${dong('Tổng', do_ === 'ds' ? '' : 'kg', c => do_ === 'ds' ? c.t.ds : c.t.kg, k.t.target ? k.t.tinhTarget / k.t.target : null)}</tr>${top.map(x => `<tr>${dong(esc(x.ten), do_ === 'ds' || theo !== 'mat' ? '' : x.dv.toLowerCase(), c => v(c, x.k), dat?.[x.ten])}</tr>`).join('')}</tbody></table></div>
   ${ds.length > top.length ? `<button class="them" data-lam="mo" data-k="tuan">Xem đủ ${ds.length} dòng</button>` : ''}<p class="mo nho" style="margin-top:8px">Tuần tính từ thứ Hai. ${b ? (du ? '' : 'Chênh so đúng những ngày đã có sổ trong tuần. ') + `Đỏ là giảm, xanh là tăng từ ${NG().giam}% trở lên. Xếp theo tuần cao hơn trong hai tuần. ` : ''}${do_ === 'sl' ? (theo === 'mat' ? 'Thùng đã quy về hộp, gói hoặc kg. ' : 'Số lượng quy về kg. ') + 'Không gồm hàng tặng và ký gửi.' : 'Không gồm ký gửi.' + (dat && b ? ' Đạt target tính theo số ngày đã có sổ.' : '')}</p></section>`;
 }
+/* Ký gửi tạm tính theo hộp cho từng loại dâu trong kỳ đang xem. Xem một ngày thì vẫn cộng dồn tới 7 ngày, vì chênh của riêng một ngày không đáng tin. */
+function kyGuiDau(k) {
+  const m = [...khoKQ().theo.values()].find(x => x.tinhBan && x.den === k.co[k.co.length - 1])?.ngay, g = m && kyGuiKho(m, S.ky === 'ngay' ? '' : k.tu, S.ky === 'thang' ? 31 : 7);
+  if (!g || !Object.keys(g.dau).length) return { cua: () => null, chu: '' };
+  const am = Object.entries(g.dau).filter(([, o]) => o.b - o.a >= 1);
+  return { cua: x => /^hộp$/i.test(x.dv) ? g.dau[coDau(x.nhom, x.mat)] || null : null, chu: `<p class="mo nho" id="kgdau" style="margin-top:10px">Ký gửi tạm tính của dâu: ${banNgay(g)}, bằng số hộp kho xuất trừ số hộp Misa ghi. Không cộng vào số bán.${am.map(([k_, o]) => ` Dâu ${k_}g Misa ghi nhiều hơn kho ${sl(o.b - o.a)} hộp nên tính là 0.`).join('')}</p>` };
+}
 function veDsHang(k) {
   const q = khongDau(S.tim.trim()), ds = k.sl.filter(x => (x.ban || x.kyGui || x.tang || x.truoc) && (!q || khongDau(x.mat + ' ' + x.nhom + ' ' + Object.keys(x.kenh).join(' ') + NGU.tim(x.mat) + NGU.tim(x.nhom)).includes(q)));
   if (!ds.length) return '<p class="mo">Không có mặt hàng nào khớp.</p>';
+  const kd = kyGuiDau(k);
   if (S.kieu === 'bang') {
     const h = k.he.filter(x => x.ds > 0).sort((a, b) => a.kyGui - b.kyGui || b.ds - a.ds).map(x => x.ten), top = ds.slice(0, S.mo.bang ? 200 : 25);
-    return `<div class="scroll"><table><thead><tr><th class="name">Mặt hàng</th><th>ĐVT</th><th>Tổng bán</th>${k.gt ? '<th>Kỳ trước</th>' : ''}<th>Tặng 0đ</th>${h.map(x => `<th>${esc(x)}${C().kyGui(x) ? '<br>ký gửi' : ''}</th>`).join('')}</tr></thead><tbody>${top.map(x => `<tr><td class="name">${esc(x.mat)}</td><td>${esc(x.dv)}</td><td><b>${x.ban ? sl(x.ban) : ''}</b></td>${k.gt ? `<td>${x.truoc ? sl(x.truoc) : ''}</td>` : ''}<td>${x.tang ? sl(x.tang) : ''}</td>${h.map(t => `<td>${x.kenh[t] ? sl(x.kenh[t]) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="mo nho" style="margin-top:8px">Vuốt ngang để xem hết kênh. Tổng bán không gồm hàng tặng và ký gửi. Thùng đã quy về hộp, gói hoặc kg.</p>${ds.length > 25 && !S.mo.bang ? `<button class="them" data-lam="mo" data-k="bang">Xem đủ ${ds.length} mặt hàng</button>` : ''}`;
+    return `<div class="scroll"><table><thead><tr><th class="name">Mặt hàng</th><th>ĐVT</th><th>Tổng bán</th>${kd.chu ? '<th style="white-space:nowrap">Ký gửi<br>tạm tính</th>' : ''}${k.gt ? '<th>Kỳ trước</th>' : ''}<th>Tặng 0đ</th>${h.map(x => `<th>${esc(x)}${C().kyGui(x) ? '<br>ký gửi' : ''}</th>`).join('')}</tr></thead><tbody>${top.map(x => `<tr><td class="name">${esc(x.mat)}</td><td>${esc(x.dv)}</td><td><b>${x.ban ? sl(x.ban) : ''}</b></td>${kd.chu ? `<td class="tot">${kd.cua(x) ? sl(kd.cua(x).sl) : ''}</td>` : ''}${k.gt ? `<td>${x.truoc ? sl(x.truoc) : ''}</td>` : ''}<td>${x.tang ? sl(x.tang) : ''}</td>${h.map(t => `<td>${x.kenh[t] ? sl(x.kenh[t]) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="mo nho" style="margin-top:8px">Vuốt ngang để xem hết kênh. Tổng bán không gồm hàng tặng và ký gửi. Thùng đã quy về hộp, gói hoặc kg.</p>${kd.chu}${ds.length > 25 && !S.mo.bang ? `<button class="them" data-lam="mo" data-k="bang">Xem đủ ${ds.length} mặt hàng</button>` : ''}`;
   }
   const top = ds.slice(0, S.mo.ds ? 200 : 15);
-  return `<ul class="ds">${top.map(x => { const id = 'mh' + maKhoa(x.k), mo_ = S.mo[id]; return `<li><details class="mh" data-mo="${id}" ${mo_ ? 'open' : ''}><summary>${hinh(x.nhom)}<span><h3>${esc(x.mat)}</h3><span class="mo nho">${kenhTop(x, 2) || (x.kyGui ? 'chỉ có ký gửi' : 'không bán trong kỳ')}</span></span><span class="v"><b>${sl(x.ban || x.kyGui)}</b> <span class="nho">${esc(x.dv.toLowerCase())}</span><br>${k.gt && x.truoc !== null && x.ban ? chenh(doiDo(x.ban, x.truoc), x.truoc) : ''}</span></summary>${mo_ ? chiTietHang(x, k) : ''}</details></li>`; }).join('')}</ul>${ds.length > top.length ? `<button class="them" data-lam="mo" data-k="ds">Xem đủ ${ds.length} mặt hàng</button>` : ''}`;
+  return `<ul class="ds">${top.map(x => { const id = 'mh' + maKhoa(x.k), mo_ = S.mo[id]; return `<li><details class="mh" data-mo="${id}" ${mo_ ? 'open' : ''}><summary>${hinh(x.nhom)}<span><h3>${esc(x.mat)}</h3><span class="mo nho">${kenhTop(x, 2) || (x.kyGui ? 'chỉ có ký gửi' : 'không bán trong kỳ')}</span></span><span class="v"><b>${sl(x.ban || x.kyGui)}</b> <span class="nho">${esc(x.dv.toLowerCase())}</span><br>${k.gt && x.truoc !== null && x.ban ? chenh(doiDo(x.ban, x.truoc), x.truoc) : ''}</span>${kd.cua(x) ? `<span class="kgd"><span>Ký gửi tạm tính</span><span><b>${sl(kd.cua(x).sl)}</b> ${esc(x.dv.toLowerCase())}</span></span>` : ''}</summary>${mo_ ? chiTietHang(x, k) : ''}</details></li>`; }).join('')}</ul>${top.some(x => kd.cua(x)) ? kd.chu : ''}${ds.length > top.length ? `<button class="them" data-lam="mo" data-k="ds">Xem đủ ${ds.length} mặt hàng</button>` : ''}`;
 }
 function chiTietHang(x, k) {
   const ten = [...new Set([...Object.keys(x.kenh), ...Object.keys(x.kenhTruoc)])].sort((a, b) => (x.kenh[b] || 0) - (x.kenh[a] || 0)), max = Math.max(...ten.map(h => Math.max(x.kenh[h] || 0, x.kenhTruoc[h] || 0)), 1), lai = x.netVon > 0 ? (x.netVon - x.von) / x.netVon : null;
@@ -318,14 +326,18 @@ function khoMisa(x, g) {
 }
 /* Kênh ký gửi không ghi sổ Misa theo ngày. Kho xuất trừ Misa ghi (kể cả hàng tặng) là lượng ký gửi tạm tính, cộng dồn các ngày liền nhau có đủ hai bên, tối đa 7 ngày,
    vì hàng ra kho hôm trước có thể ghi hoá đơn hôm sau. n là sáng kiểm kho. Phần ký gửi có trong sổ là đối soát cả kỳ nên không dùng ở đây. */
-const kyGuiKho = n => tinh('kgk' + n, () => {
-  const q = khoKQ(), m = {}; let tu = null, den = null, so = 0;
+const coDau = (nhom, ten) => nhom === 'Dâu tây' ? /(\d{3})\s*g/i.exec(ten)?.[1] || '' : '';
+const kyGuiKho = (n, tuDau = '', toiDa = 7) => tinh('kgk' + n + tuDau + toiDa, () => {
+  const q = khoKQ(), m = {}, dau = {}, o_ = k => dau[k] ||= { a: 0, b: 0 }; let tu = null, den = null, so = 0;
   for (let x = q.theo.get(n); x && x.tinhBan; ) {
-    const ds = T.chuoiNgay(x.tu, x.den); if (!ds.every(d => D.ngay.has(d)) || so + ds.length > 7) break;
+    const ds = T.chuoiNgay(x.tu, x.den); if (!ds.every(d => D.ngay.has(d)) || so + ds.length > toiDa || x.tu < tuDau) break;
     for (const r of khoMisa(x, KH.nhomKho(x))) { const o = m[r.nhom] ||= { nhom: r.nhom, a: 0, b: 0 }; o.a += r.a; o.b += r.b; }
+    for (const z of x.ds) { const g = coDau(z.nhom, z.ten); if (g && z.goi) o_(g).a += z.ban * z.goi; }
+    for (const d of ds) for (const z of gopMot(d)) { const g = coDau(z.nhom, z.mat); if (g && z.kenh !== 'Ký gửi' && /^hộp$/i.test(z.dvq)) o_(g).b += z.slq; }
     so += ds.length; tu = x.tu; den ||= x.den; const truoc = T.luiNgay(x.tu, -1); x = [...q.theo.values()].find(z => z.tinhBan && z.den === truoc);
   }
-  return so ? { tu, den, so, dodang: T.chuoiNgay(tu, den).some(d => D.ngay.get(d).dodang), ds: KH.CHINH.filter(k => m[k]).map(k => { const o = m[k], c = o.a - o.b; return { ...o, c, kg: Math.max(0, c), lech: c < 0 && -c >= 100 && -c > .3 * o.b }; }) } : null;
+  for (const k in dau) dau[k].sl = Math.max(0, dau[k].a - dau[k].b);
+  return so ? { tu, den, so, dau, dodang: T.chuoiNgay(tu, den).some(d => D.ngay.get(d).dodang), ds: KH.CHINH.filter(k => m[k]).map(k => { const o = m[k], c = o.a - o.b; return { ...o, c, kg: Math.max(0, c), lech: c < 0 && -c >= 100 && -c > .3 * o.b }; }) } : null;
 });
 function bangKyGui(n) {
   const x = khoKQ().theo.get(n), k = kyGuiKho(n); if (!x?.tinhBan) return ''; if (!k) return `<section class="cach"><div class="dautm"><h2>Số bán và ký gửi</h2></div><p class="mo">Nạp sổ Misa ngày ${banNgay(x)} để tính lượng ký gửi.</p></section>`;
