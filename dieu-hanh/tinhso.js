@@ -52,6 +52,51 @@ const chuTrong = s => { // mọi <t> trong một ô, bỏ phần phiên âm <rPh
 };
 const soCot = r => { let n = 0; for (let i = 0; i < r.length; i++) { const c = r.charCodeAt(i); if (c < 65 || c > 90) break; n = n * 26 + c - 64; } return n - 1; };
 
+/* Ghi .xlsx. Mỗi sheet: { ten, rong: độ rộng từng cột, cao: { số hàng: độ cao }, dong: [[ô…]…], dinh: [hàng, cột] giữ lại khi cuộn, loc: [hàng tiêu đề, hàng cuối] có nút lọc }.
+   Ô là null, chữ, số hoặc { v, f, s }: v giá trị, f công thức, s kiểu { dam, co, mau, nen, so, giua, xuong }. */
+const CRC = Array.from({ length: 256 }, (_, i) => { for (let k = 0; k < 8; k++) i = i & 1 ? i >>> 1 ^ 0xEDB88320 : i >>> 1; return i >>> 0; });
+const crc32 = u => { let c = ~0; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ c >>> 8; return ~c >>> 0; };
+async function nenLai(u8) { // máy không có bộ nén thì để nguyên, file lớn hơn nhưng vẫn mở được
+  try { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); } catch { return null; }
+}
+async function dongZip(tep) {
+  const te = new TextEncoder(), ra = [], muc = []; let o = 0;
+  for (const [ten, chu] of tep) {
+    const n = te.encode(ten), u = te.encode(chu), z = await nenLai(u), d = z || u, crc = crc32(u), a = new Uint8Array(30 + n.length), b = new Uint8Array(46 + n.length);
+    const ghi = (x, dau, p) => { const v = new DataView(x.buffer); v.setUint32(0, dau, true); v.setUint16(p, 20, true); v.setUint16(p + 4, z ? 8 : 0, true); v.setUint16(p + 8, 33, true); v.setUint32(p + 10, crc, true); v.setUint32(p + 14, d.length, true); v.setUint32(p + 18, u.length, true); v.setUint16(p + 22, n.length, true); return v; };
+    ghi(a, 0x04034b50, 4); a.set(n, 30); const v = ghi(b, 0x02014b50, 6); v.setUint16(4, 20, true); v.setUint32(42, o, true); b.set(n, 46);
+    ra.push(a, d); muc.push(b); o += a.length + d.length;
+  }
+  const co = muc.reduce((s, x) => s + x.length, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, muc.length, true); e.setUint16(10, muc.length, true); e.setUint32(12, co, true); e.setUint32(16, o, true);
+  return new Uint8Array(await new Blob([...ra, ...muc, e.buffer]).arrayBuffer());
+}
+const tenCot = i => (i > 25 ? tenCot((i / 26 | 0) - 1) : '') + String.fromCharCode(65 + i % 26);
+async function ghiXlsx(sheets) {
+  const X = s => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const kho = (...san) => { const m = new Map(san.map((x, i) => [x, i])); return { so: x => { if (!m.has(x)) m.set(x, m.size); return m.get(x); }, ds: () => [...m.keys()].join(''), dem: () => m.size, m }; };
+  const phong = (s = {}) => `<font>${s.dam ? '<b/>' : ''}<sz val="${s.co || 11}"/><color rgb="FF${s.mau || '13231A'}"/><name val="Calibri"/><family val="2"/></font>`, mau = c => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`;
+  const chu = kho(), font = kho(phong()), nen = kho('<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'), so = kho(), xf = kho('<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>');
+  const nhoKieu = new Map(), kieu = s => { if (!s) return 0; if (!nhoKieu.has(s)) nhoKieu.set(s, xf.so(`<xf numFmtId="${s.so ? 164 + so.so(s.so) : 0}" fontId="${font.so(phong(s))}" fillId="${s.nen ? nen.so(mau(s.nen)) : 0}" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"${s.giua ? ' horizontal="center"' : ''}${s.xuong ? ' wrapText="1"' : ''}/></xf>`)); return nhoKieu.get(s); };
+  let dem = 0; const O = (c, i, r) => {
+    if (c == null) return ''; const { v, f, s } = typeof c === 'object' ? c : { v: c }, a = `<c r="${tenCot(i)}${r}"${s ? ` s="${kieu(s)}"` : ''}`;
+    if (v == null && !f) return a + '/>'; const F = f ? `<f>${X(f)}</f>` : '';
+    if (typeof v === 'number') return `${a}>${F}<v>${v}</v></c>`; if (f) return `${a} t="str">${F}<v>${X(v ?? '')}</v></c>`; dem++; return `${a} t="s"><v>${chu.so(String(v))}</v></c>`;
+  };
+  const trang = sheets.map((t, i) => { const [h = 0, c = 0] = t.dinh || [], rong = Math.max(...t.dong.map(x => x.length)), goc = tenCot(c) + (h + 1), o = h && c ? 'bottomRight' : h ? 'bottomLeft' : 'topRight';
+    return `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${tenCot(rong - 1)}${t.dong.length}"/><sheetViews><sheetView${i ? '' : ' tabSelected="1"'} workbookViewId="0">${h || c ? `<pane${c ? ` xSplit="${c}"` : ''}${h ? ` ySplit="${h}"` : ''} topLeftCell="${goc}" activePane="${o}" state="frozen"/><selection pane="${o}" activeCell="${goc}" sqref="${goc}"/>` : ''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${t.rong.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${t.dong.map((x, j) => `<row r="${j + 1}"${t.cao?.[j + 1] ? ` ht="${t.cao[j + 1]}" customHeight="1"` : ''}>${x.map((y, z) => O(y, z, j + 1)).join('')}</row>`).join('')}</sheetData>${t.loc ? `<autoFilter ref="A${t.loc[0]}:${tenCot(rong - 1)}${t.loc[1]}"/>` : ''}<printOptions gridLines="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`; });
+  const rieng = sheets.flatMap((t, i) => { const q = `'${t.ten.replace(/'/g, "''")}'!`, rong = Math.max(...t.dong.map(x => x.length)); return [t.loc && `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${X(q)}$A$${t.loc[0]}:$${tenCot(rong - 1)}$${t.loc[1]}</definedName>`, t.dinh?.[0] && `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${X(q)}$1:$${t.dinh[0]}</definedName>`]; }).filter(Boolean).join('');
+  const M = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', G = 'http://schemas.openxmlformats.org/', R = G + 'officeDocument/2006/relationships', L = 'application/vnd.openxmlformats-officedocument.spreadsheetml.', P = G + 'package/2006/';
+  return dongZip([
+    ['[Content_Types].xml', `<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${L}sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${L}worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${L}styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="${L}sharedStrings+xml"/></Types>`],
+    ['_rels/.rels', `<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<workbook xmlns="${G}spreadsheetml/2006/main" xmlns:r="${R}"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${sheets.map((t, i) => `<sheet name="${X(t.ten)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${rieng ? `<definedNames>${rieng}</definedNames>` : ''}</workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<Relationships xmlns="${P}relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId${sheets.length + 2}" Type="${R}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`],
+    ['xl/styles.xml', `<styleSheet xmlns="${G}spreadsheetml/2006/main">${so.dem() ? `<numFmts count="${so.dem()}">${[...so.m].map(([k, i]) => `<numFmt numFmtId="${164 + i}" formatCode="${X(k)}"/>`).join('')}</numFmts>` : ''}<fonts count="${font.dem()}">${font.ds()}</fonts><fills count="${nen.dem()}">${nen.ds()}</fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xf.dem()}">${xf.ds()}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ['xl/sharedStrings.xml', `<sst xmlns="${G}spreadsheetml/2006/main" count="${dem}" uniqueCount="${chu.dem()}">${[...chu.m.keys()].map(s => `<si><t${/^\s|\s$/.test(s) ? ' xml:space="preserve"' : ''}>${X(s)}</t></si>`).join('')}</sst>`],
+    ...trang.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, x]),
+  ].map(([a, b]) => [a, M + b]));
+}
+
 /* Trả về [{ten, dong:[[ô,…],…]}]. Ô là số, chữ, true/false hoặc null. Ngày là số thứ tự ngày của Excel. */
 async function docXlsx(buf, chiSheet) {
   const z = await moZip(buf), wb = await z.doc('xl/workbook.xml');
@@ -638,7 +683,7 @@ function chotKyGui(tu, soNgay, lich) {
   return ra;
 }
 
-const TinhSo = { docXlsx, docSo, gopNgay, dungCfg, gopKy, cuaHang, tenCuaHang, khoaTen, gomTuan, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
+const TinhSo = { docXlsx, ghiXlsx, tenCot, docSo, gopNgay, dungCfg, gopKy, cuaHang, tenCuaHang, khoaTen, gomTuan, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
   heThong, vungCua, nhomCua, nang, gonTen, so, sach, iso, ngayCua, luiNgay, cachNgay, thuCua, dauTuan, chuoiNgay, tron, NHOM: [...new Set(NHOM.map(x => x[1]))] };
 if (typeof module !== 'undefined' && module.exports) module.exports = TinhSo; else g.TinhSo = TinhSo;
 })(typeof self !== 'undefined' ? self : this);
