@@ -1,7 +1,7 @@
 /* Hộp thoại, nạp file, soạn tin và mọi thao tác bấm của app Điều hành bán hàng. */
 {
 'use strict';
-const { T, KH, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
+const { T, KH, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, heSo, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
 const hopEl = $('#hop');
 const SALE = () => [...new Set(C().he.map(h => h.sale))].filter(Boolean), KENH = () => C().he.map(h => h.ten);
 const HANG = () => { const m = new Map(); for (const d of tatCa().slice(0, 45)) for (const h of d.H) m.set(T.gonTen(h).toLowerCase(), T.gonTen(h)); for (const [ten] of cfg('quydoi')?.ds || []) if (!m.has(ten.toLowerCase())) m.set(ten.toLowerCase(), ten); return [...m.values()].sort((a, b) => a.localeCompare(b, 'vi')); };
@@ -55,12 +55,12 @@ function chiTiet(a) {
   if (a.l === 'lech') return ctLech(a, k);
   const chenh = (x, y) => { if (x == null || y == null) return '<td></td>'; const d = x - y, p = y > 0 ? d / y : null, m = p != null && Math.abs(p) * 100 >= NG().giam ? d < 0 ? 'do' : 'tot' : ''; return `<td class="${m}">${Math.abs(d) < .05 ? '0' : (d > 0 ? '+' : '−') + so(Math.abs(d))}<span class="mo">${x <= 0 && y > 0 ? 'hết bán' : p == null ? x > 0 ? 'mới bán' : '' : chGon(p)}</span></td>`; };
   const hai = (x, y) => k.gt ? [`<b>${dau_(x)}</b>`, dau_(y), chenh(x, y)].map((z, i) => i ? z : `<td>${z}</td>`) : [`<td><b>${dau_(x)}</b></td>`], cot = k.gt ? ['Kỳ này', 'Kỳ trước', 'Chênh'] : ['Kỳ này'];
-  let ten, dv = ds_ ? '' : 'kg', hop, tri = o => ds_ ? o.ds : o.tang || o.nhom === 'Khác' ? 0 : o.kgq, chia = null, nhanChia = '', phu = [];
+  let ten, dv = ds_ ? '' : 'kg', hop, tri = o => ds_ ? o.ds : o.tang || o.nhom === 'Khác' ? 0 : o.kgq, chia = null, nhanChia = '', phu = [], he = 1;
   if (a.l === 'sp') {
     const x = k.sl.find(y => y.k === a.k); ten = x?.mat || a.k.split('|')[0]; dv = ds_ ? '' : (x?.dv || a.k.split('|')[1]).toLowerCase();
-    hop = o => o.mat + '|' + o.dvq === a.k && o.nhom !== 'Khác' && (a.h ? o.ht === a.h : o.kenh !== 'Ký gửi'); tri = o => ds_ ? o.ds : o.tang ? 0 : o.slq;
+    hop = o => o.mat + '|' + o.dvq === a.k && o.nhom !== 'Khác' && (a.h ? o.ht === a.h : o.kenh !== 'Ký gửi'); he = a.u && x && !ds_ ? heSo(x) || 1 : 1; if (he !== 1) dv = 'thùng'; tri = o => ds_ ? o.ds : o.tang ? 0 : o.slq / he;
     if (!a.h) { chia = o => o.ht; nhanChia = 'Theo kênh'; }
-    const g = k.g.filter(hop), tang = g.reduce((s, o) => s + (o.tang ? o.slq : 0), 0), ds = g.reduce((s, o) => s + o.ds, 0); if (tang) phu.push(`Tặng 0đ ${sl(tang)} ${esc((x?.dv || '').toLowerCase())}.`); if (ds && !ds_) phu.push(`Doanh số ${tien(ds)}.`);
+    const g = k.g.filter(hop), tang = g.reduce((s, o) => s + (o.tang ? o.slq : 0), 0), ds = g.reduce((s, o) => s + o.ds, 0); if (tang) phu.push(`Tặng 0đ ${sl(tang / he)} ${esc(he !== 1 ? 'thùng' : (x?.dv || '').toLowerCase())}.`); if (ds && !ds_) phu.push(`Doanh số ${tien(ds)}.`);
   } else if (a.l === 'ng') {
     ten = a.k || 'Tổng'; const kg = a.theo === 'kenh' && C().kyGui(a.k); hop = o => a.theo === 'kenh' ? o.ht === a.k && (kg || o.kenh !== 'Ký gửi') : o.kenh !== 'Ký gửi' && (!a.theo || (C().sale(o.ht) || 'Chưa phân công') === a.k);
     /* Bảng sale ở trang Hiệu quả có dòng riêng cho sale ký gửi. */
@@ -82,8 +82,8 @@ function chiTiet(a) {
 }
 function ctLech(a, k) {
   const g = kyGuiDau(k).g, x = g?.dau[a.k]; if (!x) return { ten: 'Số lệch', than: '<p class="mo">Chưa đủ file kho và sổ Misa để tính.</p>' };
-  const o = y => [sl(y.a), sl(y.tt), sl(y.si), `<td><b>${tru(sl(y.sl))}</b></td>`], rong = { a: 0, tt: 0, si: 0, sl: 0 };
-  return { ten: 'Dâu ' + a.k + 'g', than: `<div class="ctd"><p class="mo">Số lệch ${banNgay(g)}</p><p class="cto"><b>${tru(sl(x.sl))}</b> hộp</p></div>${bangCt(['hộp', 'Kho xuất', 'Trực tiếp', 'Khách sỉ', 'Số lệch'], [...g.ngay.slice().reverse().map(y => hangCt(y.tu === y.den ? ngayCt(y.tu) : banNgay(y), o(y.dau[a.k] || rong))), hangCt('Tổng', o(x), true)])}<p class="mo nho">Số lệch là kho xuất trừ bán trực tiếp và khách sỉ.</p>` };
+  const m = k.sl.find(y => y.k === a.sp), he = m && heSo(m) || 1, dv = he === 1 ? 'hộp' : 'thùng', o = y => [sl(y.a / he), sl(y.tt / he), sl(y.si / he), `<td><b>${tru(sl(y.sl / he))}</b></td>`], rong = { a: 0, tt: 0, si: 0, sl: 0 };
+  return { ten: 'Dâu ' + a.k + 'g', than: `<div class="ctd"><p class="mo">Số lệch ${banNgay(g)}</p><p class="cto"><b>${tru(sl(x.sl / he))}</b> ${dv}</p></div>${bangCt([dv, 'Kho xuất', 'Trực tiếp', 'Khách sỉ', 'Số lệch'], [...g.ngay.slice().reverse().map(y => hangCt(y.tu === y.den ? ngayCt(y.tu) : banNgay(y), o(y.dau[a.k] || rong))), hangCt('Tổng', o(x), true)])}<p class="mo nho">Số lệch là kho xuất trừ bán trực tiếp và khách sỉ.</p>` };
 }
 function ctKho(a) {
   const q = khoKQ(), n = a.n || S.kho || q.moi, x = q.theo.get(n); if (!x) return { ten: 'Tồn kho', than: '<p class="mo">Chưa có số tồn kho.</p>' };
@@ -362,7 +362,7 @@ document.addEventListener('visibilitychange', sangNgay); setInterval(sangNgay, 6
 
 /* ---------- Khởi động, giữ nguyên chỗ đang xem khi app cập nhật bản mới ---------- */
 const truong = () => S.hop ? Object.fromEntries($$('#bieu [name], #o-cho').map(x => [x.id, x.value])) : null;
-window.claude?.hot?.snapshot?.(() => ({ s: { ngay: S.ngay, ky: S.ky, xep: S.xep, kieu: S.kieu, tuan: S.tuan, tdo: S.tdo, kho: S.kho, kdo: S.kdo, tim: S.tim, mo: S.mo }, ngu: NGU.ma, hop: S.hop && S.hop.ten !== 'nap' ? S.hop : null, truong: truong() }));
+window.claude?.hot?.snapshot?.(() => ({ s: { ngay: S.ngay, ky: S.ky, xep: S.xep, kieu: S.kieu, tuan: S.tuan, tdo: S.tdo, kho: S.kho, kdo: S.kdo, hdv: S.hdv, tim: S.tim, mo: S.mo }, ngu: NGU.ma, hop: S.hop && S.hop.ten !== 'nap' ? S.hop : null, truong: truong() }));
 function batDau(d) {
   Object.assign(S, d?.s || {}); if (d?.ngu) NGU.doi(d.ngu); S.tab = location.hash.slice(1) || 'hom-nay'; doiTrang();
   moKho().then(() => { if (d?.hop && HOP[d.hop.ten]) { const cho = setInterval(() => { if (!D.cfg.size && K.loai === 'db') return; clearInterval(cho); try { S.hop = d.hop; veHop(); for (const id in d.truong || {}) { const e = document.getElementById(id); if (e) { e.value = d.truong[id]; if (id === 'o-van') NGU.giu(e); } } } catch { dongHop(); } }, 150); setTimeout(() => clearInterval(cho), 8000); } });
