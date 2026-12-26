@@ -410,6 +410,29 @@ function ve() {
   $$('#thanh a').forEach(a => a.hash === '#' + S.tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   const d = soDo(), a = $('#thanh a[href="#canh-bao"]'), i = $('i', a); if (d) { if (i) i.textContent = d > 99 ? '99+' : d; else a.insertAdjacentHTML('beforeend', `<i>${d > 99 ? '99+' : d}</i>`); a.setAttribute('aria-label', 'Cảnh báo, ' + d + ' việc phải xử lý ngay'); } else { i?.remove(); a.removeAttribute('aria-label'); }
 }
+/* Mục dài hơn màn hình: khi cuộn qua thì tên mục và hàng tiêu đề cột ghim dưới thanh trên cùng. Bản ghim là bản sao, chỉ để nhìn. */
+const ghim = new Map(); let ghimCho = 0;
+function taoGhim(ten) { const g = document.createElement('div'), b = document.createElement('b'); g.className = 'ghim'; g.setAttribute('aria-hidden', 'true'); b.textContent = ten; g.append(b); document.body.append(g); return g; }
+function saoCot(g, bang) {
+  if (g.bang !== bang) { $('.scroll', g)?.remove(); g.bang = bang; if (bang) { const k = document.createElement('div'), t = bang.cloneNode(false); k.className = 'scroll'; t.append(bang.tHead.cloneNode(true)); k.append(t); g.append(k); } }
+  if (!bang) return;
+  const k = $('.scroll', g), t = k.firstChild, o = $$('th', t); t.style.width = bang.offsetWidth + 'px';
+  $$('thead th', bang).forEach((x, i) => { o[i].style.width = x.getBoundingClientRect().width + 'px'; o[i].style.boxSizing = 'border-box'; o[i].style.minWidth = 0; o[i].style.maxWidth = 'none'; }); k.scrollLeft = bang.closest('.scroll').scrollLeft;
+}
+function xepGhim() {
+  ghimCho = 0; const dau = $('#dau').getBoundingClientRect().bottom, can = new Set();
+  for (const m of $$('#trang section.cach')) {
+    const o = m.getBoundingClientRect(), h = $('h2', m);
+    if (!h || o.bottom < dau + 110 || o.height < (innerHeight - dau) * .7 || h.getBoundingClientRect().bottom > dau) continue;
+    can.add(m); if (!ghim.has(m)) ghim.set(m, taoGhim(h.textContent)); const g = ghim.get(m), le = Math.max(0, Math.min(o.left, 18)); g.style.cssText = `top:${dau}px;left:${o.left - le}px;width:${o.width + 2 * le}px;padding-inline:${le}px`;
+    const duoi = dau + g.firstChild.offsetHeight;
+    saoCot(g, $$('.scroll table', m).find(t => { const c = t.tHead?.getBoundingClientRect(); return c && c.top < duoi && t.getBoundingClientRect().bottom > duoi + c.height + 30; }));
+  }
+  for (const [m, g] of ghim) if (!can.has(m)) { g.remove(); ghim.delete(m); }
+}
+const goiGhim = () => { ghimCho ||= requestAnimationFrame(xepGhim); };
+document.addEventListener('scroll', goiGhim, { capture: true, passive: true }); addEventListener('resize', goiGhim);
+new MutationObserver(() => { for (const g of ghim.values()) g.remove(); ghim.clear(); goiGhim(); }).observe($('#trang'), { childList: true, subtree: true, characterData: true });
 function doiTrang() { const h = location.hash.slice(1); const cu = S.tab; S.tab = TRANG[h] ? h : 'hom-nay'; ve(); if (cu !== S.tab) scrollTo(0, 0); }
 
 let henTin = 0;

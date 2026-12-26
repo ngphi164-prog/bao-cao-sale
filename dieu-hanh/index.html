@@ -28,7 +28,9 @@ a{color:var(--la2)}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 
 /* đầu trang, thanh chuyển trang */
-#dau{background:var(--la1);color:#fff}
+html{scroll-padding-top:130px}
+#dau{background:var(--la1);color:#fff;position:sticky;top:0;z-index:6;padding-top:env(safe-area-inset-top)}
+.ghim{position:fixed;z-index:4;background:var(--nen);border-bottom:1px solid var(--vien);box-shadow:0 6px 12px -8px #0006;padding:0 12px;pointer-events:none}.ghim b{display:block;font-size:15px;line-height:1.3;padding:7px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ghim .scroll{overflow:hidden}.ghim table{table-layout:fixed}.ghim thead th{border-bottom:0}
 #dau>.rong{display:flex;align-items:center;gap:12px;min-height:54px}
 #ten{font:700 21px/1 var(--so);flex:1}
 #nutdl{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 4px;font-weight:500;font-size:15px}
