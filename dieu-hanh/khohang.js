@@ -161,7 +161,7 @@ function tinhKho(ds) {
       }
     }
     if (co4) { for (const r of ra[i]) if (r.sl) { const x = m.get(r.ten); x.thang += r.sl; x.ban += r.sl; x.kgBan += r.sl * x.kg; } for (const [ten, q] of vao[i]) if (q) m.get(ten).moi += q; }
-    const tu = d.k[GIAO]?.tu || luiNgay(d.ngay, -1), kq = { ngay: d.ngay, tu, den: luiNgay(d.ngay, -1), co: KHO.filter(k => kho[i][k]), cu, thieu, tinhBan: co4, ds: [...m.values()].filter(x => x.tong || x.ban || x.moi || x.dau), lo: [...lo.values()], chuyen: chuyen[i], file: Object.fromEntries(Object.entries(d.k).map(([k, x]) => [k, x.file || ''])) };
+    const tu = d.k[GIAO]?.tu || luiNgay(d.ngay, -1), kq = { ngay: d.ngay, tu, den: luiNgay(d.ngay, -1), co: KHO.filter(k => kho[i][k]), cu, thieu, tinhBan: co4, ds: [...m.values()].filter(x => x.tong || x.ban || x.moi || x.dau), lo: [...lo.values()], chuyen: chuyen[i], mo: co4 ? kho[i][GIAO].filter(r => r.dau).map(r => ({ ten: r.ten, nhom: r.nhom, sl: r.dau, kg: r.dau * r.kg })) : [], file: Object.fromEntries(Object.entries(d.k).map(([k, x]) => [k, x.file || ''])) };
     kq.soat = soat(d, kho[i], i ? { d: n[i - 1], kho: kho[i - 1] } : null, tu); theo.set(d.ngay, kq);
   });
   const ngay = n.map(d => d.ngay), coGiao = ngay.filter(x => theo.get(x).tinhBan);
@@ -207,6 +207,20 @@ const tonGiao = (q, ngay = q.moiGiao) => ngay ? q.theo.get(ngay).ds.filter(x => 
 /* Số tồn để cảnh báo: kho giao hàng theo file mới nhất, trừ khi người dùng tự nhập số mới hơn. */
 const tonDung = (q, ton) => !q.moiGiao || ton.some(x => x.ngay > q.moiGiao) ? ton : tonGiao(q);
 
-const KhoHang = { get GIAO() { return GIAO; }, get HANLANH() { return HANLANH; }, dungKho, KHO, LANH, CHINH, maHang, hoCua, docKho, ghepKho, keKho, tinhKho, nhomKho, duHan, tonGiao, tonDung };
+/* Tồn cả ba nơi theo từng sáng, tối đa `so` ngày gần nhất. Sáng nào thiếu file kho giao hàng thì lấy tồn đầu trong file sáng hôm sau; vẫn thiếu thì bỏ sáng đó. */
+function tonMoiNgay(q, den, so = 4) {
+  const ra = [], bo = [];
+  for (const d of q.ngay.filter(x => x <= den).reverse()) {
+    if (ra.length === so) break;
+    const x = q.theo.get(d), y = x.tinhBan ? null : [...q.theo.values()].find(z => z.tinhBan && z.tu === d);
+    if (x.thieu.some(k => k !== GIAO) || (!x.tinhBan && !y)) { bo.unshift({ ngay: d, thieu: KHO.filter(k => x.thieu.includes(k) || (k === GIAO && !x.tinhBan)) }); continue; }
+    const m = new Map(), cong = (ten, nhom, sl, kg) => { if (!sl || !CHINH.includes(nhom)) return; for (const k of ['|' + nhom, '|', ten]) { const o = m.get(k) || m.set(k, { ten, nhom, sl: 0, kg: 0 }).get(k); o.sl += sl; o.kg += kg; } };
+    for (const r of x.ds) { if (x.tinhBan) cong(r.ten, r.nhom, r.tong, r.kgTon); else for (const k of LANH) cong(r.ten, r.nhom, r.ton[k], r.kgKho[k]); }
+    if (y) for (const r of y.mo) cong(r.ten, r.nhom, r.sl, r.kg);
+    ra.unshift({ ngay: d, m, tuFile: y ? y.ngay : null });
+  }
+  return { ds: ra, bo: ra.length ? bo.filter(b => b.ngay > ra[0].ngay || ra.length < so).slice(-3) : bo.slice(-3) };
+}
+const KhoHang = { get GIAO() { return GIAO; }, get HANLANH() { return HANLANH; }, dungKho, KHO, LANH, CHINH, maHang, hoCua, docKho, ghepKho, keKho, tinhKho, nhomKho, tonMoiNgay, duHan, tonGiao, tonDung };
 if (typeof module !== 'undefined' && module.exports) module.exports = KhoHang; else g.KhoHang = KhoHang;
 })(typeof self !== 'undefined' ? self : this);

@@ -772,6 +772,14 @@ Kho lạnh xuất {} thùng {} nhưng {} không ghi nhận, app tính là giao t
 Hàng mới về trong kỳ: {}. => New arrivals in the period: {}.
 Ngày này không có số của kho {}, app dùng số sáng {}. => No {} numbers for this day, so the app uses the count of {}.
 Đủ bán tính theo sức bán bình quân 7 ngày gần nhất trong sổ Misa. => Cover is based on average daily sales over the last 7 days in the Misa ledger.
+Tồn mỗi ngày => Stock each day
+Xem từng mã => Show each item
+Số đỏ: tồn đủ bán quá {} ngày, theo sức bán 7 ngày gần nhất. => Red: more than {} days of cover, based on the last 7 days of sales.
+Sáng {}: số kho {} lấy từ tồn đầu trong file {}. => Morning of {}: warehouse {} figures are the opening stock in the {} file.
+Kho {} chưa có file sáng {} nên chưa lên cột. => No column yet: the {} file is missing for the morning of {}.
+(ngày) => (days)
+Thu gọn => Show less
+Cộng => Total
 Bán mỗi ngày => Sold each day
 Lô cần đẩy trước => Batches to move first
 Lô => Batch
