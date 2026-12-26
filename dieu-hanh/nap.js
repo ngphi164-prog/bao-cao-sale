@@ -19,7 +19,7 @@ for (const b of ['cfg', 'ton', 'kho', 'lo', 'loi', 'viec', 'tat', 'ngay']) {
   for (const l of fs.readFileSync(f, 'utf8').split('\n')) if (l.trim()) { const d = JSON.parse(l), id = d.id.split('/').pop(); D[b].set(id, d.data); phienBan[b + '/' + id] = d.version; }
 }
 const cfg = id => D.cfg.get(id) || {}, doc = b => [...D[b]].map(([id, x]) => ({ ...x, id }));
-const C = T.dungCfg({ he: cfg('hethong').ds || [], ma: cfg('makhach').ds || [], quydoi: cfg('quydoi').ds || [], gia: cfg('giavon').gia || {}, tach: cfg('tach').tach || [], vung: cfg('tach').vung || {}, macDinh: cfg('tach').macDinh });
+const C = T.dungCfg({ he: cfg('hethong').ds || [], ma: cfg('makhach').ds || [], quydoi: cfg('quydoi').ds || [], gia: cfg('giavon').gia || {}, tach: cfg('tach').tach || [], vung: cfg('tach').vung || {}, macDinh: cfg('tach').macDinh, ch: (cfg('cuahang') || {}).ds });
 KH.dungKho(cfg('kho').chinh ? cfg('kho') : null);
 if (!C.he.length) { console.error('Kho chưa có phân công (cfg/hethong), không tính được.'); process.exit(1); }
 const NG = { giam: 30, lai: 10, tang: 5e6, tonCu: 2, laiThung: 1e5, nhom: {}, ...cfg('nguong') };

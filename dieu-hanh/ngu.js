@@ -75,6 +75,29 @@ Cột đậm màu là thứ Bảy, Chủ nhật. => Shaded columns are Saturday 
 Ngày lễ, chữ đỏ: => Holidays, in red:
 Ô trống ở cả cột là ngày chưa đủ sổ. => A fully empty column is a day without a full ledger.
 Xem số lượng từng mặt hàng => Show quantity by item
+Chi tiết kênh => Channel details
+Tất cả kênh => All channels
+Tuần này chưa có đơn => No orders this week
+Doanh số từng kênh => Revenue by channel
+Doanh số {} => Revenue {}
+triệu đồng => VND million
+Bấm vào một kênh để xem từng mặt hàng. => Tap a channel to see its items.
+Bấm vào một mặt hàng để xem cửa hàng nào đặt. => Tap an item to see which stores ordered it.
+Bấm vào một mặt hàng để xem khách nào đặt. => Tap an item to see which customers ordered it.
+Mọi mặt hàng => All items
+Đã trừ chiết khấu, hàng trả: => After discounts and returns:
+Cửa hàng => Store
+Kho chung => Shared warehouse
+{} cửa hàng đặt, cùng những ngày này tuần trước {}. => {} store(s) ordered, {} on the same days last week.
+{} cửa hàng đặt. => {} store(s) ordered.
+{} khách đặt, cùng những ngày này tuần trước {}. => {} customer(s) ordered, {} on the same days last week.
+{} khách đặt. => {} customer(s) ordered.
+Tuần trước có đặt, tuần này chưa đặt => Ordered last week, not yet this week
+Tuần trước có đặt, tuần này không đặt => Ordered last week, not this week
+Tuần này không có ai đặt. => Nobody ordered this week.
+Xem đủ {} cửa hàng => Show all {} stores
+Hàng giao vào kho chung thì sổ Misa không ghi từng cửa hàng. => For goods sent to a shared warehouse, Misa does not record each store.
+Chưa có cửa hàng của {}, nạp lại sổ ngày đó để xem. => No store data for {}. Load that day's ledger again to see it.
 Bấm vào một mặt hàng để xem chi tiết. => Tap an item for details.
 Tết Dương lịch => New Year's Day
 Quốc tế Phụ nữ => Women's Day
@@ -1048,9 +1071,9 @@ const dong = (s, mot) => { const u = s.trim(); if (DVN[u]) return s.replace(u, (
 const van = s => s.split('\n').map(x => dong(x)).join('\n');
 
 /* ---------- Thay chữ trên màn hình ---------- */
-const goc = new WeakMap(), NHAN = ['aria-label', 'placeholder', 'title'], BO = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1 };
+const goc = new WeakMap(), NHAN = ['aria-label', 'placeholder', 'title', 'label'], BO = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1 };
 function chu(n) {
-  const p = n.parentElement; if (!p || BO[p.tagName]) return; const cu = goc.get(n), v = n.data; if (cu && cu[1] === v) return; if (!/\S/.test(v)) return;
+  const p = n.parentElement; if (!p || BO[p.tagName] || p.translate === false) return; const cu = goc.get(n), v = n.data; if (cu && cu[1] === v) return; if (!/\S/.test(v)) return;
   const e = dong(v, (n.previousSibling || p.previousSibling)?.textContent.trim() === '1'); goc.set(n, [v, e]); if (p.tagName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', v); if (e !== v) n.data = e;
 }
 function nhan(x) { for (const a of NHAN) { const v = x.getAttribute(a); if (!v) continue; const g = goc.get(x) || {}; if (g[a]?.[1] === v) continue; const e = dong(v); g[a] = [v, e]; goc.set(x, g); if (e !== v) x.setAttribute(a, e); } }

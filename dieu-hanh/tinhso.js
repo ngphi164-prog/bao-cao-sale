@@ -158,6 +158,8 @@ function dungCfg(cfg) {
     }
     if (t) C.qd.set(sach(ten).toLowerCase() + '|' + sach(dvt).toLowerCase(), t);
   }
+  /* Tên gọn cửa hàng: cfg.ch = { kênh: { bo: 'từ đứng đầu cần bỏ', ten: { 'một phần địa chỉ hoặc mã': 'Tên gọn' } } }. Mẫu dài xét trước. */
+  C.ch = {}; for (const h in cfg.ch || {}) { const { bo = '', ten = {} } = cfg.ch[h]; C.ch[h] = { bo: new Set(khoaTen(h + ' ' + bo).trim().split(' ')), ten: Object.entries(ten).map(([k, v]) => [khoaTen(k), v]).sort((a, b) => b[0].length - a[0].length) }; }
   C.kenh = h => (C.theo[h] || {}).kenh || 'Trực tiếp';
   C.sale = h => (C.theo[h] || {}).sale || 'Chưa phân công';
   C.kyGui = h => C.kenh(h) === 'Ký gửi';
@@ -182,6 +184,29 @@ function vungCua(r, C) {
   if (BAC.test(s) || (C.v.hau && C.v.hau.test(r.mkh.trim()) && !(C.v.tru && r.mkh.startsWith(C.v.tru)))) return 'Miền Bắc';
   if (C.v.trung && r.mkh.toUpperCase().includes(C.v.trung)) return 'Miền Trung';
   return 'HCM';
+}
+
+/* Nơi nhận hàng, ghi tên thật ngắn: trước hết tìm trong bảng tên của cấu hình, chưa có thì tự rút từ địa chỉ, diễn giải hoặc tên khách. */
+const khoaTen = s => ' ' + sach(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+const CTY = /^(?:tổng\s+|chi nhánh\s+)*(?:tại\s+[^-]+-\s*)?(?:công ty|cty|hộ kinh doanh)(?:\s+(?:trách nhiệm hữu hạn|tnhh|cổ phần|cp|một thành viên|mtv|tm|dv|tmdv|xnk|kd|thương mại|dịch vụ|sản xuất|đầu tư|xuất nhập khẩu|cửa hàng|và|-)(?![\p{L}\p{N}]))*\s+/iu;
+const GHI_CHU = /\s*-\s*(?:(?:ck|tt|tm)(?![\p{L}\p{N}]).*\d|(?:chuyển khoản|thanh toán|sampling|bù hàng|bù tem|đổi hàng|gửi mẫu)(?![\p{L}\p{N}])).*$/iu, SDT = /(?:\+?84|0)\d[\d .]{6,11}\d/;
+const DUONG = /^(?:(?:số|so)\s*(?:nhà|nha)?\s*)?(\d[\dA-Za-z/.]*(?:\s*[-+&]\s*\d[\dA-Za-z/]*)*)\s+(?:(?:đường|duong|phố|pho)\s+)?(\p{L}.*)$/iu, CAT_DC = /\s*(?:\(|;|\s(?:phường|p\.|quận|q\.|tp\.?|thành phố|khu phố|phuong|thanh pho|khu pho)(?=[\s.\d])).*$/iu;
+const hoaDau = s => s !== s.toUpperCase() ? s : s.replace(/\p{L}+/gu, w => w.length > 1 && /[aeiouy]/i.test(khoaTen(w)) ? w[0] + w.slice(1).toLowerCase() : w);
+/* Khách lẻ hay trùng tên nên giữ 4 số cuối điện thoại. */
+function tenKhach(s) { s = sach(s).replace(/\s+/g, ' '); const d = SDT.exec(s), g = s.replace(d ? d[0] : '\u0000', '').replace(GHI_CHU, '').replace(CTY, '').replace(/[\s\-–(,)]+(?:\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?)?[\s\-–(,)]*$/, '').replace(/\s+/g, ' ').trim() || s; return d && g !== s ? g + ' …' + d[0].replace(/\D/g, '').slice(-4) : g.length > 38 ? g.slice(0, 36).replace(/\s+\S*$/, '') + '…' : g; }
+function rutDiaChi(dc, bo) {
+  const s = dc.replace(/["“”]/g, '').replace(/\s+/g, ' ').trim().replace(/((?:số|so)\s*(?:nhà|nha)?\s*\d[\dA-Za-z/]*)\s*,\s*/iu, '$1 '), t = /^([^,]{2,48}?)(?:\s+[-–]\s*|\s*[-–]\s+|\s*:\s*)\S/.exec(s)?.[1];
+  if (t && /^\p{L}/u.test(t) && !/^(số|so)\s*\d/i.test(t)) { const w = t.split(' '); while (w.length > 1 && bo?.has(khoaTen(w[0]).trim())) w.shift(); return hoaDau(w.join(' ')); }
+  for (const p of s.split(/\s*,\s*/)) { const m = DUONG.exec(p); if (!m) continue; const d = m[2].replace(CAT_DC, '').replace(/[\s-]+$/, ''); if (/\p{L}{2}/u.test(d) && d.length < 34) return m[1].replace(/\s*([-+&])\s*/g, '$1') + ' ' + (/^(số|so)\s*\d/i.test(d) ? 'Đường ' + d.toLowerCase() : hoaDau(d)); }
+  return s.split(',')[0].slice(0, 40).trim();
+}
+function tenCuaHang(x, h, C) {
+  const b = C.ch[h];
+  for (const o of b ? [x.dc, x.dg, x.kh] : []) { const k = khoaTen(o), t = b.ten.find(([m]) => k.includes(m)); if (t) return t[1]; }
+  if (h === C.macDinh) return tenKhach(x.kh || x.mkh);
+  if (x.dc && !CTY.test(x.dc + ' ')) return rutDiaChi(x.dc, b?.bo);
+  const g = x.dg.replace(/\s*\d{1,2}(?:\.\d{1,2})?(?:\s*-\s*\d{1,2})?\.\d{1,2}\.\d{2,4}.*$/, '');
+  return g !== x.dg && g.length > 1 && g.length < 25 ? g : /\b[A-Z]{1,3}\d{3,5}\b/.exec(x.dg)?.[0] || tenKhach(x.kh || x.mkh);
 }
 
 /* ---------- 4. Sổ chi tiết bán hàng Misa ---------- */
@@ -215,21 +240,26 @@ function docSo(sheets) {
 }
 
 /* Gộp sổ thành bản lưu theo ngày. Giá vốn và chiết khấu lấy theo lúc nạp, nên đổi giá sau này không làm đổi số ngày cũ.
-   Mỗi dòng r = [hệ thống, hàng, đvt, 0đ?, sl, kg, doanh số, thực nhận, giá vốn|null, sl dương, kg dương] */
+   Mỗi dòng r = [hệ thống, hàng, đvt, 0đ?, sl, kg, doanh số, thực nhận, giá vốn|null, sl dương, kg dương]
+   ch = nơi nhận hàng: T là tên gọn, mỗi dòng r = [thứ tự dòng ở trên, thứ tự tên, sl, kg nếu không chia đều theo sl]. Không gồm hàng 0đ và ký gửi. */
 function gopNgay(so_, C) {
   const theo = new Map();
   for (const x of so_.dong) { if (!theo.has(x.ngay)) theo.set(x.ngay, []); theo.get(x.ngay).push(x); }
   return [...theo.keys()].sort().map(ngay => {
-    const ds = theo.get(ngay), T = [], H = [], U = [], iT = {}, iH = {}, iU = {}, r = new Map(), don = {}, diem = {}, vung = {}, bac = {}, si = {}, am = [], ky = {}, nv = {};
+    const ds = theo.get(ngay), T = [], H = [], U = [], iT = {}, iH = {}, iU = {}, r = new Map(), don = {}, diem = {}, vung = {}, bac = {}, si = {}, am = [], ky = {}, nv = {}, TC = [], iC = {}, vt = new Map(), ch = new Map(), nho = new Map();
     const ma = (o, a, k) => k in o ? o[k] : (a.push(k), o[k] = a.length - 1);
     for (const x of ds) {
       const h = heThong(x, C), kenh = C.kenh(h), v = vungCua(x, C), tang = x.gia === 0 ? 1 : 0;
       const gv = C.qd.get(x.hang.toLowerCase() + '|' + x.dvt.toLowerCase());
       const net = kenh === 'Trực tiếp' && x.ds > 0 ? x.ds * (1 - ((C.theo[h] || {}).ck || 0)) : x.ds;
       const k = [ma(iT, T, h), ma(iH, H, x.hang), ma(iU, U, x.dvt), tang].join('|');
-      let o = r.get(k); if (!o) r.set(k, o = [...k.split('|').map(Number), 0, 0, 0, 0, gv == null ? null : 0, 0, 0]);
+      let o = r.get(k); if (!o) { r.set(k, o = [...k.split('|').map(Number), 0, 0, 0, 0, gv == null ? null : 0, 0, 0]); vt.set(k, r.size - 1); }
       o[4] += x.sl; o[5] += x.kg; o[6] += x.ds; o[7] += net; if (gv != null) o[8] += x.sl * gv;
       if (x.sl > 0) { o[9] += x.sl; o[10] += x.kg; }
+      if (!tang && x.sl && kenh !== 'Ký gửi' && nhomCua(gonTen(x.hang)) !== 'Khác') {
+        const q = [h, x.dc, x.dg, x.kh].join('|'); if (!nho.has(q)) nho.set(q, tenCuaHang(x, h, C));
+        const j = k + '|' + ma(iC, TC, nho.get(q)); let z = ch.get(j); if (!z) ch.set(j, z = [vt.get(k), iC[nho.get(q)], 0, 0, o]); z[2] += x.sl; z[3] += x.kg;
+      }
       (don[h] ||= new Set()).add(x.so); if (x.dc) (diem[h] ||= new Set()).add(x.dc);
       vung[v] = (vung[v] || 0) + x.ds; if (v === 'Miền Bắc') bac[h] = (bac[h] || 0) + x.ds;
       if (kenh === 'Khách sỉ') { const s = si[x.kh || x.mkh] ||= [0, new Set()]; s[0] += x.ds; s[1].add(x.so); }
@@ -248,6 +278,7 @@ function gopNgay(so_, C) {
     return {
       ngay, dong: ds.length, tong: Math.round(ds.reduce((a, x) => a + x.ds, 0)), T, H, U,
       r: [...r.values()].map(o => [o[0], o[1], o[2], o[3], tron(o[4], 3), tron(o[5], 3), Math.round(o[6]), Math.round(o[7]), o[8] == null ? null : Math.round(o[8]), tron(o[9], 3), tron(o[10], 3)]),
+      ch: { T: TC, r: [...ch.values()].map(([i, c, sl, kg, o]) => o[4] && Math.abs(o[5] * sl / o[4] - kg) < .0005 ? [i, c, tron(sl, 3)] : [i, c, tron(sl, 3), tron(kg, 3)]) },
       don: dem(don), diem: dem(diem), vung: nguyen(vung), bac: nguyen(bac),
       si: Object.entries(si).map(([k, v]) => [k, Math.round(v[0]), v[1].size]).sort((a, b) => b[1] - a[1]).slice(0, 60),
       am: am.sort((a, b) => a[3] - b[3]).slice(0, 60), lech, ky: Object.entries(ky).map(([k, v]) => [...k.split('|'), Math.round(v)])
@@ -278,13 +309,17 @@ function gopKy(ngays, C) {
     if (!(mat in le) || s > le[mat][2]) le[mat] = [dv, (dv === 'kg' ? 1 : nang(mat)) || kg / s, s];
   }
   for (const o of a) {
-    const n = nang(o.mat);
-    if (o.dv === 'Thùng') {
-      const [u, w] = le[o.mat] && le[o.mat][1] ? le[o.mat] : n ? ['Hộp', n] : ['kg', 1];
-      o.slq = o.kg / w; o.dvq = u; o.kgq = o.kg;
-    } else { o.slq = o.sl; o.dvq = o.dv; o.kgq = o.dv === 'kg' ? o.sl : n ? o.sl * n : o.kg; }
+    const n = nang(o.mat); [o.dvq, o.w] = o.dv !== 'Thùng' ? [o.dv, 0] : le[o.mat] && le[o.mat][1] ? le[o.mat] : n ? ['Hộp', n] : ['kg', 1];
+    [o.slq, o.kgq] = quyPhan(o, o.sl, o.kg);
   }
   return a;
+}
+/* Đổi sl và kg của cả dòng, hoặc của riêng một cửa hàng trong dòng, ra đơn vị bán và kg. */
+const quyPhan = (o, sl, kg) => o.w ? [kg / o.w, kg] : [sl, o.dv === 'kg' ? sl : nang(o.mat) ? sl * nang(o.mat) : kg];
+/* Từng cửa hàng trong một bản ngày; g là gopKy([d]) của đúng ngày đó, nên cộng các cửa hàng lại bằng số của kênh. */
+function cuaHang(d, g) {
+  const m = new Map(g.map(o => [[o.ht, o.hang, o.dvt, +o.tang].join('|'), o]));
+  return (d.ch?.r || []).map(([i, c, sl, kg]) => { const r = d.r[i], o = m.get([d.T[r[0]], d.H[r[1]], d.U[r[2]], r[3]].join('|')), [slq, kgq] = quyPhan(o, sl, kg ?? r[5] * sl / r[4]); return { ht: o.ht, mat: o.mat, dvq: o.dvq, ten: d.ch.T[c], slq, kgq }; });
 }
 
 const cong = (o, k, v) => { o[k] = (o[k] || 0) + v; };
@@ -603,7 +638,7 @@ function chotKyGui(tu, soNgay, lich) {
   return ra;
 }
 
-const TinhSo = { docXlsx, docSo, gopNgay, dungCfg, gopKy, gomTuan, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
+const TinhSo = { docXlsx, docSo, gopNgay, dungCfg, gopKy, cuaHang, tenCuaHang, khoaTen, gomTuan, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
   heThong, vungCua, nhomCua, nang, gonTen, so, sach, iso, ngayCua, luiNgay, cachNgay, thuCua, dauTuan, chuoiNgay, tron, NHOM: [...new Set(NHOM.map(x => x[1]))] };
 if (typeof module !== 'undefined' && module.exports) module.exports = TinhSo; else g.TinhSo = TinhSo;
 })(typeof self !== 'undefined' ? self : this);
