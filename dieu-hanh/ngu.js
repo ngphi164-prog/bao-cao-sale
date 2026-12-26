@@ -794,19 +794,11 @@ Xem đủ {} lô => Show all {} batches
 Gồm cả ba kho, tính bằng thùng. Hạn tồn là ngày về cộng số ngày tối đa ghi trong file {}: {}. Dư là phần chưa bán hết nếu giữ sức bán 7 ngày qua và bán lô cũ trước. => All three warehouses, in cartons. The stock limit is the arrival date plus the maximum days in the {} file: {}. Left means what would remain at the pace of the last 7 days, selling older batches first.
 Gồm cả ba kho, tính bằng thùng. Hạn tồn là ngày về cộng số ngày tối đa ghi trong file {}: {}. Hàng ở kho {} tính {} ngày. Dư là phần chưa bán hết nếu giữ sức bán 7 ngày qua và bán lô cũ trước. => All three warehouses, in cartons. The stock limit is the arrival date plus the maximum days in the {} file: {}. Goods at {} count {} days. Left means what would remain at the pace of the last 7 days, selling older batches first.
 Kiểm chất lượng {} {} đã quá hạn tồn => Check the quality of {} {} past its stock limit
-Số bán và ký gửi => Sales and consignment
-Số bán và ký gửi {} => Sales and consignment, {}
-Ký gửi tạm tính => Est. consignment
-Ký gửi tạm tính của dâu {} = kho xuất − kênh trực tiếp − khách sỉ. => Estimated strawberry consignment, {} = shipped − direct channels − wholesale.
-Số âm là Misa ghi bán nhiều hơn kho xuất. => Negative means Misa shows more sold than was shipped.
-Không cộng vào số bán. => Not added to sales.
-tạm tính => (est.)
-Nạp sổ Misa ngày {} để tính lượng ký gửi. => Load the Misa ledger for {} to estimate consignment.
-Ký gửi tạm tính = kho xuất − kênh trực tiếp − khách sỉ. => Estimated consignment = shipped − direct channels − wholesale.
-Số đỏ là Misa ghi bán nhiều hơn kho xuất. Hàng ra kho hôm trước có thể ghi sổ hôm sau, nên xem dòng cộng. => Red means Misa shows more sold than was shipped. Goods shipped one day can be booked the next, so read the total line.
 Không gồm hàng tặng. => Excludes free goods.
-Dâu {}g => Strawberry {}g
-Ký gửi tạm tính {}, kho xuất trừ số bán: {} => Estimated consignment {}, shipped minus sold: {}
+Số lệch {}, kho xuất trừ số bán: {} => Gap {}, shipped minus sold: {}
+Số lệch => Gap
+Số lệch {} => Gap {}
+Số lệch là kho xuất trừ số bán, chỉ tính những ngày có đủ file kho và sổ Misa. => Gap is shipped minus sold, only for days with both warehouse files and a Misa ledger.
 Kho xuất => Shipped
 Misa ghi => In Misa
 Sổ Misa ngày này chưa đủ đơn. => The Misa ledger for this day is not complete yet.
