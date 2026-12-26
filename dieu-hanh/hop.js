@@ -55,7 +55,7 @@ function chiTiet(a) {
   if (a.l === 'lech') return ctLech(a, k);
   const chenh = (x, y) => { if (x == null || y == null) return '<td></td>'; const d = x - y, p = y > 0 ? d / y : null, m = p != null && Math.abs(p) * 100 >= NG().giam ? d < 0 ? 'do' : 'tot' : ''; return `<td class="${m}">${Math.abs(d) < .05 ? '0' : (d > 0 ? '+' : '−') + so(Math.abs(d))}<span class="mo">${x <= 0 && y > 0 ? 'hết bán' : p == null ? x > 0 ? 'mới bán' : '' : chGon(p)}</span></td>`; };
   const hai = (x, y) => k.gt ? [`<b>${dau_(x)}</b>`, dau_(y), chenh(x, y)].map((z, i) => i ? z : `<td>${z}</td>`) : [`<td><b>${dau_(x)}</b></td>`], cot = k.gt ? ['Kỳ này', 'Kỳ trước', 'Chênh'] : ['Kỳ này'];
-  let ten, dv = ds_ ? '' : 'kg', hop, tri = o => ds_ ? o.ds : o.tang || o.nhom === 'Khác' ? 0 : o.kgq, chia = null, nhanChia = '', phu = [], he = 1, dvRieng = false;
+  let ten, dv = ds_ ? '' : 'kg', hop, tri = o => ds_ ? o.ds : o.tang || o.nhom === 'Khác' ? 0 : o.kgq, chia = null, nhanChia = '', phu = [], he = 1;
   if (a.l === 'sp') {
     const x = k.sl.find(y => y.k === a.k); ten = x?.mat || a.k.split('|')[0]; dv = ds_ ? '' : (x?.dv || a.k.split('|')[1]).toLowerCase();
     hop = o => o.mat + '|' + o.dvq === a.k && o.nhom !== 'Khác' && (a.h ? o.ht === a.h : o.kenh !== 'Ký gửi'); he = a.u && x && !ds_ ? heSo(x) || 1 : 1; if (he !== 1) dv = 'thùng'; tri = o => ds_ ? o.ds : o.tang ? 0 : o.slq / he;
@@ -65,9 +65,7 @@ function chiTiet(a) {
     ten = a.k || 'Tổng'; const kg = a.theo === 'kenh' && C().kyGui(a.k); hop = o => a.theo === 'kenh' ? o.ht === a.k && (kg || o.kenh !== 'Ký gửi') : o.kenh !== 'Ký gửi' && (!a.theo || (C().sale(o.ht) || 'Chưa phân công') === a.k);
     /* Bảng sale ở trang Hiệu quả có dòng riêng cho sale ký gửi. */
     if (a.theo === 'sale' && !k.g.some(hop)) hop = o => C().sale(o.ht) === a.k;
-    /* Xem số lượng thì mỗi mặt hàng theo đơn vị bán của nó; tổng và dòng gộp theo kg vì không cộng hộp với kg được. */
-    dvRieng = !ds_; chia = o => ds_ ? o.nhom === 'Khác' ? 'Hàng khác, chiết khấu' : o.mat : o.mat + '|' + o.dvq; nhanChia = 'Theo mặt hàng';
-    if (!ds_) phu.push(`Doanh số ${tien(k.g.reduce((s, o) => s + (hop(o) ? o.ds : 0), 0))}.`);
+    chia = o => o.nhom === 'Khác' ? 'Hàng khác, chiết khấu' : o.mat; nhanChia = 'Theo mặt hàng';
   } else ten = a.k;
   const cong_ = g => g.reduce((s, o) => s + (hop(o) ? tri(o) : 0), 0);
   const cuaNgay = d => { const x = D.ngay.get(d); return !x ? null : a.l === 'si' ? (x.si || []).reduce((s, y) => s + (y[0] === a.k ? y[1] : 0), 0) : cong_(gopMot(d)); };
@@ -75,10 +73,9 @@ function chiTiet(a) {
   const tong = a.l === 'si' ? k.co.reduce((s, d) => s + cuaNgay(d), 0) : cong_(k.g), truoc = !k.gt ? null : a.l === 'si' ? k.co.reduce((s, d) => s + (cuaNgay(T.luiNgay(d, lui)) || 0), 0) : cong_(k.gt);
   let bang = '';
   if (chia) {
-    const m = {}; for (const [g, f] of [[k.g, 'x'], [k.gt || [], 'y']]) for (const o of g) if (hop(o) && !(dvRieng && (o.tang || o.nhom === 'Khác'))) { const z = m[chia(o)] ||= { x: 0, y: 0, sx: 0, sy: 0, ten: o.mat, dv: o.dvq }; z[f] += tri(o); z['s' + f] += o.slq || 0; }
-    const h = Object.entries(m).filter(([, v]) => [v.x, v.y, ...(dvRieng ? [v.sx, v.sy] : [])].some(z => Math.abs(z) > .001)).sort((p, q) => Math.max(q[1].x, q[1].y) - Math.max(p[1].x, p[1].y)), top = h.slice(0, dvRieng ? 40 : 15), con = h.slice(top.length);
-    const dongSl = v => { const q = a.u && heSo({ mat: v.ten, dv: v.dv }) || 1; return hangCt(`<span>${esc(v.ten)}</span><span class="mo">${esc(q !== 1 ? 'thùng' : v.dv.toLowerCase())}</span>`, hai(v.sx / q, k.gt ? v.sy / q : null)); }, kg_ = dvRieng ? '<span class="mo">kg</span>' : '';
-    if (top.length) bang = `<h3>${nhanChia}</h3>` + bangCt([dvRieng ? 'Mặt hàng' : dv, ...cot], [...top.map(([t, v]) => dvRieng ? dongSl(v) : hangCt(esc(t), hai(v.x, k.gt ? v.y : null))), ...(con.length ? [hangCt(`<span>Còn ${con.length} dòng khác</span>${kg_}`, hai(con.reduce((s, z) => s + z[1].x, 0), k.gt ? con.reduce((s, z) => s + z[1].y, 0) : null))] : []), hangCt(kg_ ? '<span>Tổng</span>' + kg_ : 'Tổng', hai(tong, truoc), true)]);
+    const m = {}; for (const [g, f] of [[k.g, 'x'], [k.gt || [], 'y']]) for (const o of g) if (hop(o)) (m[chia(o)] ||= { x: 0, y: 0 })[f] += tri(o);
+    const h = Object.entries(m).filter(([, v]) => Math.abs(v.x) > .001 || Math.abs(v.y) > .001).sort((p, q) => Math.max(q[1].x, q[1].y) - Math.max(p[1].x, p[1].y)), top = h.slice(0, 15), con = h.slice(15);
+    if (top.length) bang = `<h3>${nhanChia}</h3>` + bangCt([dv, ...cot], [...top.map(([t, v]) => hangCt(esc(t), hai(v.x, k.gt ? v.y : null))), ...(con.length ? [hangCt(`<span>Còn ${con.length} dòng khác</span>`, hai(con.reduce((s, z) => s + z[1].x, 0), k.gt ? con.reduce((s, z) => s + z[1].y, 0) : null))] : []), hangCt('Tổng', hai(tong, truoc), true)]);
   }
   const coTruoc = mot || k.gt, dongNgay = ds.slice().reverse().map(d => { const x = cuaNgay(d), y = coTruoc ? cuaNgay(T.luiNgay(d, lui)) : null; return hangCt(ngayCt(d), coTruoc ? [`<td><b>${dau_(x)}</b></td>`, dau_(y), chenh(x, y)] : [`<td><b>${dau_(x)}</b></td>`]); });
   return { ten, than: `<div class="ctd"><p class="mo">${a.h ? `<span>${esc(a.h)}</span>, ` : ''}<span>${k.ten}</span></p><p class="cto"><b>${so(tong)}</b> ${esc(dv)}</p>${truoc == null ? '' : `<p>${k.soVoi[0].toUpperCase() + k.soVoi.slice(1)}: ${so(truoc)}${truoc > 0 ? ' (' + chGon(tong / truoc - 1) + ')' : ''}</p>`}${phu.length ? `<p class="mo nho">${phu.join(' ')}</p>` : ''}</div>${bang}<h3>${mot ? '7 ngày gần nhất' : 'Từng ngày'}</h3>${bangCt([dv, 'Bán', ...(coTruoc ? [k.kieu === 'thang' ? 'Bốn tuần trước' : 'Tuần trước', 'Chênh'] : [])], dongNgay)}` };
