@@ -7,7 +7,7 @@ Khung app báo cáo ngày cho điện thoại. Dữ liệu và mã riêng không
 App riêng cho người quản lý kinh doanh: số bán mỗi ngày, top 3 mặt hàng, kế hoạch, cảnh báo hàng hoá, nhịp làm việc. App chạy trên một trang riêng tư của Claude. Sổ bán hàng, giá vốn, chiết khấu, target và việc cần làm nằm trong kho dữ liệu của trang đó, không nằm ở đây.
 
 - `index.html`: khung trang, màu, hình vẽ
-- `tinhso.js`: đọc file Excel của Misa, ghi file Excel xuất ra và tính số, kèm nơi nhận hàng của từng dòng. Bảng tên gọn của cửa hàng nằm trong cấu hình riêng, không nằm ở đây
+- `tinhso.js`: đọc file Excel của Misa, ghi file Excel xuất ra và tính số, kèm nơi nhận hàng và khu vực (HCM, HN) của từng dòng. Bảng tên gọn của cửa hàng nằm trong cấu hình riêng, không nằm ở đây
 - `khohang.js`: đọc file tồn mỗi sáng của ba kho, gộp theo mã hàng, tính mỗi ngày bán bao nhiêu và lô nào sắp hết hạn tồn. Tên kho nằm trong cấu hình riêng
 - `app.js`: bảy trang và kết nối kho dữ liệu
 - `hop.js`: các hộp nhập liệu, danh sách chọn kênh và cửa hàng, nạp file, soạn báo cáo, xuất Excel trang Chi tiết kênh. Tên bạn sale và cửa hàng nằm trong cấu hình riêng

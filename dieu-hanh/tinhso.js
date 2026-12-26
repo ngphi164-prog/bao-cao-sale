@@ -178,7 +178,7 @@ const gonTen = h => h.replace(/\s+/g, ' ').trim().replaceAll(' Trái', ' trái')
 const MOT_TRAI = /(^|[^\p{L}\p{N}_])1 trái/iu;
 
 const KY = /\d{1,2}(?:\.\d{1,2})?\s*-\s*\d{1,2}\.\d{1,2}\.\d{2}/;
-const BAC = /Hà Nội|Ha Noi|Hanoi|Hưng Yên|Hải Phòng|Bắc Ninh|Quảng Ninh|Hải Dương|Long Biên/iu;
+const BAC = /Hà Nộ|Ha Noi|Hanoi|Hưng Yên|Hải Phòng|Bắc Ninh|Quảng Ninh|Hải Dương|Long Biên|Từ Liêm|Mỹ Đình|Hoàng Mai/iu, MA_BAC = /(^|[^\p{L}\p{N}])HNI?(?![\p{L}\p{N}])/u, NAM = /HCM|(Hồ|Ho) *(Chí|Chi) *Minh/iu;
 
 /* ---------- 3. Cấu hình ---------- */
 
@@ -224,11 +224,12 @@ function heThong(r, C) {
   return h;
 }
 
+/* Vùng của một dòng: xem địa chỉ và mã khách trước. Địa chỉ không ghi thành phố thì xem tên khách và diễn giải. */
 function vungCua(r, C) {
-  const s = (r.dc + ' ').replace(/xa lộ (hà nội|ha noi)/giu, '');
-  if (BAC.test(s) || (C.v.hau && C.v.hau.test(r.mkh.trim()) && !(C.v.tru && r.mkh.startsWith(C.v.tru)))) return 'Miền Bắc';
+  const bac = s => BAC.test(s = s.replace(/xa lộ (hà nội|ha noi)/giu, '')) || MA_BAC.test(s), khac = NAM.test(r.dc) ? '' : r.kh + ' ' + r.dg;
+  if (bac(r.dc) || (C.v.hau && C.v.hau.test(r.mkh.trim()) && !(C.v.tru && r.mkh.startsWith(C.v.tru)))) return 'Miền Bắc';
   if (C.v.trung && r.mkh.toUpperCase().includes(C.v.trung)) return 'Miền Trung';
-  return 'HCM';
+  return bac(khac) ? 'Miền Bắc' : /(^|\P{L})Huế(?!\p{L})/iu.test(khac) ? 'Miền Trung' : 'HCM';
 }
 
 /* Nơi nhận hàng, ghi tên thật ngắn: trước hết tìm trong bảng tên của cấu hình, chưa có thì tự rút từ địa chỉ, diễn giải hoặc tên khách. */
@@ -286,7 +287,8 @@ function docSo(sheets) {
 
 /* Gộp sổ thành bản lưu theo ngày. Giá vốn và chiết khấu lấy theo lúc nạp, nên đổi giá sau này không làm đổi số ngày cũ.
    Mỗi dòng r = [hệ thống, hàng, đvt, 0đ?, sl, kg, doanh số, thực nhận, giá vốn|null, sl dương, kg dương]
-   ch = nơi nhận hàng: T là tên gọn, mỗi dòng r = [thứ tự dòng ở trên, thứ tự tên, sl, kg nếu không chia đều theo sl]. Không gồm hàng 0đ và ký gửi. */
+   ch = nơi nhận hàng: T là tên gọn, V là vùng của từng tên (0 HCM, 1 miền Bắc, 2 miền Trung), mỗi dòng r = [thứ tự dòng ở trên, thứ tự tên, sl, kg nếu không chia đều theo sl]. Không gồm hàng 0đ và ký gửi. */
+const VUNG = ['HCM', 'Miền Bắc', 'Miền Trung'];
 function gopNgay(so_, C) {
   const theo = new Map();
   for (const x of so_.dong) { if (!theo.has(x.ngay)) theo.set(x.ngay, []); theo.get(x.ngay).push(x); }
@@ -303,7 +305,7 @@ function gopNgay(so_, C) {
       if (x.sl > 0) { o[9] += x.sl; o[10] += x.kg; }
       if (!tang && x.sl && kenh !== 'Ký gửi' && nhomCua(gonTen(x.hang)) !== 'Khác') {
         const q = [h, x.dc, x.dg, x.kh].join('|'); if (!nho.has(q)) nho.set(q, tenCuaHang(x, h, C));
-        const j = k + '|' + ma(iC, TC, nho.get(q)); let z = ch.get(j); if (!z) ch.set(j, z = [vt.get(k), iC[nho.get(q)], 0, 0, o]); z[2] += x.sl; z[3] += x.kg;
+        const c = ma(iC, TC, VUNG.indexOf(v) + nho.get(q)), j = k + '|' + c; let z = ch.get(j); if (!z) ch.set(j, z = [vt.get(k), c, 0, 0, o]); z[2] += x.sl; z[3] += x.kg;
       }
       (don[h] ||= new Set()).add(x.so); if (x.dc) (diem[h] ||= new Set()).add(x.dc);
       vung[v] = (vung[v] || 0) + x.ds; if (v === 'Miền Bắc') bac[h] = (bac[h] || 0) + x.ds;
@@ -323,7 +325,7 @@ function gopNgay(so_, C) {
     return {
       ngay, dong: ds.length, tong: Math.round(ds.reduce((a, x) => a + x.ds, 0)), T, H, U,
       r: [...r.values()].map(o => [o[0], o[1], o[2], o[3], tron(o[4], 3), tron(o[5], 3), Math.round(o[6]), Math.round(o[7]), o[8] == null ? null : Math.round(o[8]), tron(o[9], 3), tron(o[10], 3)]),
-      ch: { T: TC, r: [...ch.values()].map(([i, c, sl, kg, o]) => o[4] && Math.abs(o[5] * sl / o[4] - kg) < .0005 ? [i, c, tron(sl, 3)] : [i, c, tron(sl, 3), tron(kg, 3)]) },
+      ch: { T: TC.map(x => x.slice(1)), V: TC.map(x => x[0]).join(''), r: [...ch.values()].map(([i, c, sl, kg, o]) => o[4] && Math.abs(o[5] * sl / o[4] - kg) < .0005 ? [i, c, tron(sl, 3)] : [i, c, tron(sl, 3), tron(kg, 3)]) },
       don: dem(don), diem: dem(diem), vung: nguyen(vung), bac: nguyen(bac),
       si: Object.entries(si).map(([k, v]) => [k, Math.round(v[0]), v[1].size]).sort((a, b) => b[1] - a[1]).slice(0, 60),
       am: am.sort((a, b) => a[3] - b[3]).slice(0, 60), lech, ky: Object.entries(ky).map(([k, v]) => [...k.split('|'), Math.round(v)])
@@ -361,10 +363,12 @@ function gopKy(ngays, C) {
 }
 /* Đổi sl và kg của cả dòng, hoặc của riêng một cửa hàng trong dòng, ra đơn vị bán và kg. */
 const quyPhan = (o, sl, kg) => o.w ? [kg / o.w, kg] : [sl, o.dv === 'kg' ? sl : nang(o.mat) ? sl * nang(o.mat) : kg];
+/* 1 nếu nơi nhận thứ c của bản ngày d ở miền Bắc. cu là vùng theo tên ở những ngày khác, dùng cho ngày nạp từ bản app chưa ghi vùng. */
+const laBac = (d, c, ht, cu = {}) => d.ch.V ? +(d.ch.V[c] === '1') : cu[ht + '|' + d.ch.T[c]] || 0;
 /* Từng cửa hàng trong một bản ngày; g là gopKy([d]) của đúng ngày đó, nên cộng các cửa hàng lại bằng số của kênh. */
-function cuaHang(d, g) {
+function cuaHang(d, g, cu) {
   const m = new Map(g.map(o => [[o.ht, o.hang, o.dvt, +o.tang].join('|'), o]));
-  return (d.ch?.r || []).map(([i, c, sl, kg]) => { const r = d.r[i], o = m.get([d.T[r[0]], d.H[r[1]], d.U[r[2]], r[3]].join('|')), [slq, kgq] = quyPhan(o, sl, kg ?? r[5] * sl / r[4]); return { ht: o.ht, mat: o.mat, dvq: o.dvq, ten: d.ch.T[c], slq, kgq }; });
+  return (d.ch?.r || []).map(([i, c, sl, kg]) => { const r = d.r[i], o = m.get([d.T[r[0]], d.H[r[1]], d.U[r[2]], r[3]].join('|')), [slq, kgq] = quyPhan(o, sl, kg ?? r[5] * sl / r[4]); return { ht: o.ht, mat: o.mat, dvq: o.dvq, ten: d.ch.T[c], bac: laBac(d, c, o.ht, cu), slq, kgq }; });
 }
 
 const cong = (o, k, v) => { o[k] = (o[k] || 0) + v; };
@@ -684,6 +688,6 @@ function chotKyGui(tu, soNgay, lich) {
 }
 
 const TinhSo = { docXlsx, ghiXlsx, tenCot, docSo, gopNgay, dungCfg, gopKy, cuaHang, tenCuaHang, khoaTen, gomTuan, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
-  heThong, vungCua, nhomCua, nang, gonTen, so, sach, iso, ngayCua, luiNgay, cachNgay, thuCua, dauTuan, chuoiNgay, tron, NHOM: [...new Set(NHOM.map(x => x[1]))] };
+  heThong, vungCua, laBac, nhomCua, nang, gonTen, so, sach, iso, ngayCua, luiNgay, cachNgay, thuCua, dauTuan, chuoiNgay, tron, NHOM: [...new Set(NHOM.map(x => x[1]))] };
 if (typeof module !== 'undefined' && module.exports) module.exports = TinhSo; else g.TinhSo = TinhSo;
 })(typeof self !== 'undefined' ? self : this);
