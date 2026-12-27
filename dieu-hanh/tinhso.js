@@ -171,6 +171,8 @@ const tron = (x, k) => { const p = 10 ** k; return Math.round((x + Number.EPSILO
 const NHOM = [['dâu', 'Dâu tây'], ['mẫu đơn', 'Nho mẫu đơn'], ['mix', 'Nho khác'], ['nho', 'Nho khác'], ['việt quất', 'Việt quất'], ['hồng', 'Hồng giòn'],
   ['lê', 'Lê'], ['nấm', 'Nấm'], ['táo', 'Táo'], ['cherry', 'Cherry'], ['quýt', 'Cam quýt chanh'], ['cam', 'Cam quýt chanh'], ['chanh', 'Cam quýt chanh'], ['sâm', 'Sâm']];
 const nhomCua = h => { const s = h.toLowerCase(); if (s.startsWith('tem ')) return 'Khác'; for (const [k, v] of NHOM) if (s.includes(k)) return v; return 'Khác'; };
+/* Trái cây ngoài các nhóm trên (kiwi, kim quất, lựu…) vẫn là hàng bán; chỉ tem, vật tư và chiết khấu là không. */
+const laHang = ten => !/^(tem|băng keo|chiết khấu|phí|cước)(\s|$)/i.test(ten);
 
 /* Trọng lượng ghi trong tên hàng, quy ra kg. "5 gói" không phải 5 g nên phải chặn chữ có dấu phía sau. */
 const nang = h => { const m = /(\d+(?:[.,]\d+)?)\s*(kg|gr?)(?![\p{L}\p{N}_])/iu.exec(h); return m ? parseFloat(m[1].replace(',', '.')) * (m[2].toLowerCase() === 'kg' ? 1 : .001) : null; };
@@ -303,7 +305,7 @@ function gopNgay(so_, C) {
       let o = r.get(k); if (!o) { r.set(k, o = [...k.split('|').map(Number), 0, 0, 0, 0, gv == null ? null : 0, 0, 0]); vt.set(k, r.size - 1); }
       o[4] += x.sl; o[5] += x.kg; o[6] += x.ds; o[7] += net; if (gv != null) o[8] += x.sl * gv;
       if (x.sl > 0) { o[9] += x.sl; o[10] += x.kg; }
-      if (!tang && x.sl && kenh !== 'Ký gửi' && nhomCua(gonTen(x.hang)) !== 'Khác') {
+      if (!tang && x.sl && kenh !== 'Ký gửi' && laHang(gonTen(x.hang))) {
         const q = [h, x.dc, x.dg, x.kh].join('|'); if (!nho.has(q)) nho.set(q, tenCuaHang(x, h, C));
         const c = ma(iC, TC, VUNG.indexOf(v) + nho.get(q)), j = k + '|' + c; let z = ch.get(j); if (!z) ch.set(j, z = [vt.get(k), c, 0, 0, o]); z[2] += x.sl; z[3] += x.kg;
       }
@@ -377,7 +379,7 @@ const cong = (o, k, v) => { o[k] = (o[k] || 0) + v; };
 function soLuong(g, truoc, C) {
   const m = new Map(), lay = (o, tao) => { const k = o.mat + '|' + o.dvq; if (!m.has(k) && tao) m.set(k, { k, mat: o.mat, dv: o.dvq, nhom: o.nhom, ban: 0, tang: 0, kyGui: 0, kg: 0, ds: 0, dsKyGui: 0, net: 0, von: 0, netVon: 0, truoc: truoc ? 0 : null, kgTruoc: truoc ? 0 : null, kenh: {}, kenhTruoc: {} }); return m.get(k); };
   for (const o of g) {
-    if (o.nhom === 'Khác') continue;
+    if (!laHang(o.mat)) continue;
     const x = lay(o, true), kg = o.kenh === 'Ký gửi';
     if (o.tang) x.tang += o.slq; else { cong(x.kenh, o.ht, o.slq); if (kg) x.kyGui += o.slq; else { x.ban += o.slq; x.kg += o.kgq; } }
     if (kg) x.dsKyGui += o.ds; else x.ds += o.ds;
@@ -385,18 +387,18 @@ function soLuong(g, truoc, C) {
     x.net += o.net;
   }
   if (truoc) for (const o of truoc) {
-    if (o.nhom === 'Khác' || o.tang || o.kenh === 'Ký gửi') continue;
+    if (!laHang(o.mat) || o.tang || o.kenh === 'Ký gửi') continue;
     const x = lay(o, true); x.truoc += o.slq; x.kgTruoc += o.kgq; cong(x.kenhTruoc, o.ht, o.slq);
   }
   return [...m.values()].sort((a, b) => b.ds - a.ds || b.ban - a.ban);
 }
 
-/* Đối chiếu tuần: gom một kỳ theo mặt hàng ('mat'), kênh ('kenh') hoặc sale ('sale'). Không gồm ký gửi. sl, kg không gồm hàng tặng và nhóm Khác; ds gồm hết. */
+/* Đối chiếu tuần: gom một kỳ theo mặt hàng ('mat'), kênh ('kenh') hoặc sale ('sale'). Không gồm ký gửi. sl, kg không gồm hàng tặng, tem nhãn và chiết khấu; ds gồm hết. */
 function gomTuan(g, C, theo) {
   const m = {}, t = { sl: 0, kg: 0, ds: 0 };
   for (const o of g) {
     if (o.kenh === 'Ký gửi') continue;
-    const khac = o.nhom === 'Khác', ten = theo === 'kenh' ? o.ht : theo === 'sale' ? C.sale(o.ht) || 'Chưa phân công' : khac ? 'Hàng khác, chiết khấu' : o.mat, dv = theo === 'mat' ? khac ? '' : o.dvq : 'kg', x = m[ten + '|' + dv] ||= { k: ten + '|' + dv, ten, dv, sl: 0, kg: 0, ds: 0 };
+    const khac = !laHang(o.mat), ten = theo === 'kenh' ? o.ht : theo === 'sale' ? C.sale(o.ht) || 'Chưa phân công' : khac ? 'Hàng khác, chiết khấu' : o.mat, dv = theo === 'mat' ? khac ? '' : o.dvq : 'kg', x = m[ten + '|' + dv] ||= { k: ten + '|' + dv, ten, dv, sl: 0, kg: 0, ds: 0 };
     x.ds += o.ds; t.ds += o.ds; if (khac || o.tang) continue;
     x.sl += theo === 'mat' ? o.slq : o.kgq; x.kg += o.kgq; t.kg += o.kgq; t.sl += o.kgq;
   }
@@ -406,7 +408,7 @@ function gomTuan(g, C, theo) {
 /* Kg theo nhóm hàng, không gồm 0đ và ký gửi. */
 function theoNhom(g, truoc) {
   const m = {};
-  const di = (a, k) => { for (const o of a || []) if (o.nhom !== 'Khác' && !o.tang && o.kenh !== 'Ký gửi') { const x = m[o.nhom] ||= { nhom: o.nhom, kg: 0, truoc: truoc ? 0 : null, ds: 0 }; x[k] += o.kgq; if (k === 'kg') x.ds += o.ds; } };
+  const di = (a, k) => { for (const o of a || []) if (laHang(o.mat) && !o.tang && o.kenh !== 'Ký gửi') { const nhom = o.nhom === 'Khác' ? 'Hàng khác' : o.nhom, x = m[nhom] ||= { nhom, kg: 0, truoc: truoc ? 0 : null, ds: 0 }; x[k] += o.kgq; if (k === 'kg') x.ds += o.ds; } };
   di(g, 'kg'); di(truoc, 'truoc');
   return Object.values(m).sort((a, b) => b.kg - a.kg);
 }
@@ -446,7 +448,7 @@ function banLo(g, C, nguong) {
 
 const thieuVon = g => { const m = {}; for (const o of g) if (!o.coVon && o.ds > 0) { const x = m[o.hang + '|' + o.dvt] ||= { hang: o.hang, dvt: o.dvt, ds: 0, nhom: o.nhom }; x.ds += o.ds; } return Object.values(m).sort((a, b) => b.ds - a.ds); };
 
-const hangTang = g => { const m = {}; for (const o of g) if (o.tang && o.nhom !== 'Khác') { const x = m[o.ht] ||= { ht: o.ht, von: 0, hang: {}, ds: 0 }; if (o.coVon) x.von += o.von; cong(x.hang, o.mat + '|' + o.dvq, o.slq); }
+const hangTang = g => { const m = {}; for (const o of g) if (o.tang && laHang(o.mat)) { const x = m[o.ht] ||= { ht: o.ht, von: 0, hang: {}, ds: 0 }; if (o.coVon) x.von += o.von; cong(x.hang, o.mat + '|' + o.dvq, o.slq); }
   for (const o of g) if (!o.tang && m[o.ht]) m[o.ht].ds += o.ds; return Object.values(m).sort((a, b) => b.von - a.von); };
 
 /* Kênh ngừng đặt: trước đó đặt đều, nay quá lâu chưa đặt lại. den = ngày đang xem; ngays = các ngày đã lưu trong 21 ngày gần nhất.
@@ -688,6 +690,6 @@ function chotKyGui(tu, soNgay, lich) {
 }
 
 const TinhSo = { docXlsx, ghiXlsx, tenCot, docSo, gopNgay, dungCfg, gopKy, cuaHang, tenCuaHang, khoaTen, gomTuan, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
-  heThong, vungCua, laBac, nhomCua, nang, gonTen, so, sach, iso, ngayCua, luiNgay, cachNgay, thuCua, dauTuan, chuoiNgay, tron, NHOM: [...new Set(NHOM.map(x => x[1]))] };
+  heThong, vungCua, laBac, nhomCua, laHang, nang, gonTen, so, sach, iso, ngayCua, luiNgay, cachNgay, thuCua, dauTuan, chuoiNgay, tron, NHOM: [...new Set(NHOM.map(x => x[1]))] };
 if (typeof module !== 'undefined' && module.exports) module.exports = TinhSo; else g.TinhSo = TinhSo;
 })(typeof self !== 'undefined' ? self : this);

@@ -1,7 +1,7 @@
 /* Hộp thoại, nạp file, soạn tin và mọi thao tác bấm của app Điều hành bán hàng. */
 {
 'use strict';
-const { soTuan, tenKy, nutChon, cuaHangNgay, KHO_CHUNG, tenCh, noiNhan, NGAY_GAN, VUNG, CA_HAI, GHI_VUNG, dauVung, khuVuc, tachDs, congNgay, xepHang, saleCua, tenGoi, tenKenh, nhanKenh, soKenh, le, khungTuan, bangNgay, ghiNgay, hangNgay, dongHang, T, KH, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, heSo, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
+const { soTuan, tenKy, nutChon, abc, nhomSp, donVi, sanPham, kenhSp, tongSp, ganSp, coSo, cuaHangNgay, KHO_CHUNG, tenCh, noiNhan, NGAY_GAN, VUNG, CA_HAI, GHI_VUNG, dauVung, khuVuc, tachDs, congNgay, xepHang, saleCua, tenGoi, tenKenh, nhanKenh, soKenh, le, khungTuan, bangNgay, ghiNgay, hangNgay, dongHang, T, KH, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, heSo, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
 const hopEl = $('#hop');
 const SALE = () => [...new Set(C().he.map(h => h.sale))].filter(Boolean), KENH = () => C().he.map(h => h.ten);
 const HANG = () => { const m = new Map(); for (const d of tatCa().slice(0, 45)) for (const h of d.H) m.set(T.gonTen(h).toLowerCase(), T.gonTen(h)); for (const [ten] of cfg('quydoi')?.ds || []) if (!m.has(ten.toLowerCase())) m.set(ten.toLowerCase(), ten); return [...m.values()].sort((a, b) => a.localeCompare(b, 'vi')); };
@@ -33,9 +33,9 @@ const mucLuc = (hop, ten, phu, them = '') => `<li><button data-lam="hop" data-ho
 const DV = ['kg', 'Hộp', 'Thùng', 'Gói', 'Trái', 'Túi'], MUC = [['gap', 'Gấp'], ['quantrong', 'Quan trọng'], ['thuong', 'Bình thường']];
 
 /* ---------- Các hộp thoại: trả về {ten, than, nut, xoa, luu} ---------- */
-/* Bảng lịch một tháng: bấm một ngày, một tuần hoặc cả tháng. Ở trang Bán hàng có thêm tuần và tháng, trang Chi tiết kênh chỉ xem theo tuần. */
+/* Bảng lịch một tháng: bấm một ngày, một tuần hoặc cả tháng. Ở trang Bán hàng có thêm tuần và tháng, trang Chi tiết kênh và Chi tiết sản phẩm chỉ xem theo tuần. */
 function bangLich(a) {
-  const thang = S.tab === 'ban-hang', kenh = S.tab === 'kenh', ca = thang || kenh, hn = homNay(), d1 = a.t + '-01', het = hetKy('thang', d1), n = ngayXem(), ky = thang ? S.ky : kenh ? 'tuan' : 'ngay', tu = dauKy(ky, n), den = hetKy(ky, n), ds = T.chuoiNgay(T.dauTuan(d1), hetKy('tuan', het)), dauSo = [...D.ngay.keys()].sort()[0] || hn;
+  const thang = S.tab === 'ban-hang', kenh = S.tab === 'kenh' || S.tab === 'san-pham', ca = thang || kenh, hn = homNay(), d1 = a.t + '-01', het = hetKy('thang', d1), n = ngayXem(), ky = thang ? S.ky : kenh ? 'tuan' : 'ngay', tu = dauKy(ky, n), den = hetKy(ky, n), ds = T.chuoiNgay(T.dauTuan(d1), hetKy('tuan', het)), dauSo = [...D.ngay.keys()].sort()[0] || hn;
   canNgay(ds.concat(T.luiNgay(d1, -1))); let o = `<span></span>${ds.slice(0, 7).map(x => `<span class="t">${THN[T.thuCua(x)]}</span>`).join('')}`;
   for (let i = 0; i < ds.length; i += 7) {
     const w = ds.slice(i, i + 7); o += !ca ? `<span class="w">${soTuan(w[0])}</span>` : `<button type="button" class="w" data-lam="chonky" data-v="tuan" data-n="${w[0]}" aria-label="${soTuan(w[0])}. Xem cả tuần ${ngan(w[0])}–${ngan(w[6])}" ${w[0] > hn ? 'disabled' : ''}>${soTuan(w[0])}</button>`;
@@ -57,17 +57,17 @@ function chiTiet(a) {
   if (a.l === 'lech') return ctLech(a, k);
   const chenh = (x, y) => { if (x == null || y == null) return '<td></td>'; const d = x - y, p = y > 0 ? d / y : null, m = p != null && Math.abs(p) * 100 >= NG().giam ? d < 0 ? 'do' : 'tot' : ''; return `<td class="${m}">${Math.abs(d) < .05 ? '0' : (d > 0 ? '+' : '−') + so(Math.abs(d))}<span class="mo">${x <= 0 && y > 0 ? 'hết bán' : p == null ? x > 0 ? 'mới bán' : '' : chGon(p)}</span></td>`; };
   const hai = (x, y) => k.gt ? [`<b>${dau_(x)}</b>`, dau_(y), chenh(x, y)].map((z, i) => i ? z : `<td>${z}</td>`) : [`<td><b>${dau_(x)}</b></td>`], cot = k.gt ? ['Kỳ này', 'Kỳ trước', 'Chênh'] : ['Kỳ này'];
-  let ten, dv = ds_ ? '' : 'kg', hop, tri = o => ds_ ? o.ds : o.tang || o.nhom === 'Khác' ? 0 : o.kgq, chia = null, nhanChia = '', phu = [], he = 1;
+  let ten, dv = ds_ ? '' : 'kg', hop, tri = o => ds_ ? o.ds : o.tang || !T.laHang(o.mat) ? 0 : o.kgq, chia = null, nhanChia = '', phu = [], he = 1;
   if (a.l === 'sp') {
     const x = k.sl.find(y => y.k === a.k); ten = x?.mat || a.k.split('|')[0]; dv = ds_ ? '' : (x?.dv || a.k.split('|')[1]).toLowerCase();
-    hop = o => o.mat + '|' + o.dvq === a.k && o.nhom !== 'Khác' && (a.h ? o.ht === a.h : o.kenh !== 'Ký gửi'); he = a.u && x && !ds_ ? heSo(x) || 1 : 1; if (he !== 1) dv = 'thùng'; tri = o => ds_ ? o.ds : o.tang ? 0 : o.slq / he;
+    hop = o => o.mat + '|' + o.dvq === a.k && (a.h ? o.ht === a.h : o.kenh !== 'Ký gửi'); he = a.u && x && !ds_ ? heSo(x) || 1 : 1; if (he !== 1) dv = 'thùng'; tri = o => ds_ ? o.ds : o.tang ? 0 : o.slq / he;
     if (!a.h) { chia = o => o.ht; nhanChia = 'Theo kênh'; }
     const g = k.g.filter(hop), tang = g.reduce((s, o) => s + (o.tang ? o.slq : 0), 0), ds = g.reduce((s, o) => s + o.ds, 0); if (tang) phu.push(`Tặng 0đ ${sl(tang / he)} ${esc(he !== 1 ? 'thùng' : (x?.dv || '').toLowerCase())}.`); if (ds && !ds_) phu.push(`Doanh số ${tien(ds)}.`);
   } else if (a.l === 'ng') {
     ten = a.k || 'Tổng'; const kg = a.theo === 'kenh' && C().kyGui(a.k); hop = o => a.theo === 'kenh' ? o.ht === a.k && (kg || o.kenh !== 'Ký gửi') : o.kenh !== 'Ký gửi' && (!a.theo || (C().sale(o.ht) || 'Chưa phân công') === a.k);
     /* Bảng sale ở trang Hiệu quả có dòng riêng cho sale ký gửi. */
     if (a.theo === 'sale' && !k.g.some(hop)) hop = o => C().sale(o.ht) === a.k;
-    chia = o => o.nhom === 'Khác' ? 'Hàng khác, chiết khấu' : o.mat; nhanChia = 'Theo mặt hàng';
+    chia = o => T.laHang(o.mat) ? o.mat : 'Hàng khác, chiết khấu'; nhanChia = 'Theo mặt hàng';
   } else ten = a.k;
   const cong_ = g => g.reduce((s, o) => s + (hop(o) ? tri(o) : 0), 0);
   const cuaNgay = d => { const x = D.ngay.get(d); return !x ? null : a.l === 'si' ? (x.si || []).reduce((s, y) => s + (y[0] === a.k ? y[1] : 0), 0) : cong_(gopMot(d)); };
@@ -108,11 +108,24 @@ function dsKenh({ mo = '', tim = '' }) {
   const a = co.map(kenh).join(''), b = khong.map(kenh).join(''), s = [...new Set(he.map(saleCua))].filter(x => x && hop(x)).sort((x, y) => abc(tenGoi(x), tenGoi(y))).map(x => `<button type="button" translate="no" ${nay('', '', x)}>${esc(tenGoi(x))}</button>`).join('');
   return `${s ? `<h3 style="margin-top:0">Theo bạn sale</h3><div class="thes">${s}</div>` : ''}${a || !q ? `<h3>Theo kênh</h3><p class="mo nho duoi_">Cửa hàng có đặt hàng trong ${NGAY_GAN} ngày gần đây.</p>` : ''}<ul class="dsk">${q ? '' : `<li><div class="kd"><button type="button" ${nay('')}>Tất cả kênh</button></div></li>`}${a}</ul>${b ? `<h3>Tuần này chưa có đơn</h3><ul class="dsk">${b}</ul>` : ''}${s || a || b ? '' : '<p class="mo">Không tìm thấy kênh hay cửa hàng nào.</p>'}`;
 }
+/* Danh sách chọn sản phẩm, xếp theo bảng chữ cái: bấm tên là xem cả sản phẩm, bấm số kênh thì xổ ra từng kênh bán bao nhiêu trong tuần, HCM trước rồi tới HN. mo là sản phẩm đang xổ, tim là chữ đang tìm; gõ tên kênh thì ra những sản phẩm kênh đó có đặt. */
+function dsSanPham({ mo = '', tim = '' }) {
+  const n = ngayXem(), q = khongDau(tim.trim()), hop = t => !q || khongDau(t + NGU.tim(t)).includes(q), k = khungTuan(n), kc = khungTuan(n, d => d.ch), gan = ganSp(kc), ten = {}, co = (g, v) => Math.abs(g.tong(v)[0]) > .001;
+  for (const z of sanPham(k, kc)) if (co(k, z.v)) (ten[z.mat] ||= []).push(z);
+  const nay = (sp, nhom = '') => `data-lam="laysp" data-k="${esc(sp)}" data-s="${esc(nhom)}"${S.sp === sp && (sp || S.nhom === nhom) ? ' aria-current="true"' : ''}`;
+  const dong = t => {
+    const ds = ten[t] || [], vung = VUNG.map((_, v) => kenhSp(kc, ds, v).filter(x => co(kc, x.v))), khop = hop(t) || hop(nhomSp(t)) ? null : vung.map(l => l.filter(x => hop(x.h))), so = new Set(vung.flat().map(x => x.h)).size; if (khop && !khop.flat().length) return '';
+    const khu = (l, v) => l.length ? `<li class="tuanl"><b>${VUNG[v]}</b><span>${tenKy('tuan', n)}</span></li>${l.map(x => `<li><button type="button" data-lam="spkenh" data-h="${esc(x.h)}" data-m="${esc(x.mat)}" data-u="${esc(x.dv)}" data-v="${v}"><span>${nhanKenh(x.h)}</span><span class="mo">${sl(kc.tong(x.v)[0] / (heSo(x) || 1))} ${donVi(x)}</span></button></li>`).join('')}` : '', con = (mo === t ? vung : khop || []).map(khu).join('');
+    return `<li data-sp="${esc(t)}"><div class="kd"><button type="button" ${nay(t)}><span>${esc(t)}</span><span class="mo">${ds.length ? tongSp(k, ds).map(x => sl(k.tong(x.v)[0]) + ' ' + x.dv).join(', ') : 'gần nhất ' + ngan([...gan[t]].sort().pop())}</span></button>${so ? `<button type="button" data-lam="xosp" data-k="${esc(t)}" aria-expanded="${mo === t}"><span>${so} kênh</span>${ic('phai')}</button>` : ''}</div>${con ? `<ul>${con}</ul>` : ''}</li>`;
+  };
+  const tat = Object.keys(ten).sort(abc), khong = Object.keys(gan).filter(t => !ten[t]).sort(abc), a = tat.map(dong).join(''), b = khong.map(dong).join(''), khac = nhomSp(''), s = [...new Set([...tat, ...khong].map(nhomSp))].filter(hop).sort((x, y) => (x === khac) - (y === khac) || abc(x, y)).map(x => `<button type="button" ${nay('', x)}>${esc(x)}</button>`).join('');
+  return `${s ? `<h3 style="margin-top:0">Theo nhóm hàng</h3><div class="thes">${s}</div>` : ''}${a || !q ? `<h3>Theo sản phẩm</h3><p class="mo nho duoi_">Số bán trong ${tenKy('tuan', n).replace(/^T/, 't')}.</p>` : ''}<ul class="dsk">${q ? '' : `<li><div class="kd"><button type="button" ${nay('')}>Tất cả sản phẩm</button></div></li>`}${a}</ul>${b ? `<h3>Tuần này chưa có đơn</h3><ul class="dsk">${b}</ul>` : ''}${s || a || b ? '' : '<p class="mo">Không tìm thấy sản phẩm nào.</p>'}`;
+}
 /* Cửa hàng nào của kênh a.h đặt mặt hàng a.m (đơn vị a.u) trong tuần, HCM ở trên, HN ở dưới; có a.v thì chỉ khu vực đó. Không có a.m là mọi mặt hàng, quy về kg. Tên cửa hàng không dịch. */
 function ctCuaHang(a) {
-  const k = khungTuan(a.n || ngayXem(), d => d.ch), q = a.m && heSo({ mat: a.m, dv: a.u }) || 1, dv = !a.m ? 'kg' : q !== 1 ? 'thùng' : a.u.toLowerCase(), m = VUNG.map(() => ({})), r = hangNgay(k, a.h, '', a.v), tat = !a.m ? r.kg : r.hang.find(z => z.mat === a.m && z.dv === a.u)?.v || k.trong(), si = a.h === C().macDinh, noi = si ? 'khách' : 'cửa hàng', cu = k.w.filter(d => D.ngay.has(d) && !D.ngay.get(d).ch);
+  const k = khungTuan(a.n || ngayXem(), d => d.ch), q = a.m && heSo({ mat: a.m, dv: a.u }) || 1, dv = !a.m ? 'kg' : donVi({ mat: a.m, dv: a.u }), m = VUNG.map(() => ({})), r = hangNgay(k, a.h, '', a.v), tat = !a.m ? r.kg : r.hang.find(z => z.mat === a.m && z.dv === a.u)?.v || k.trong(), si = a.h === C().macDinh, noi = si ? 'khách' : 'cửa hàng', cu = k.w.filter(d => D.ngay.has(d) && !D.ngay.get(d).ch);
   k.qua(cuaHangNgay, (o, i, j) => { if (o.ht !== a.h || a.v != null && o.bac !== a.v || a.m && (o.mat !== a.m || o.dvq !== a.u)) return; const v = (a.m ? o.slq : o.kgq) || 0; (m[o.bac][o.ten] ||= k.trong())[i][j] += v; });
-  const [nay, truoc] = k.tong(tat), minh = x => S.kenh === a.h && S.cua === x.ten, dong = x => ({ ten: tenCh(x.ten), v: x.v, q, minh: minh(x), them: ` data-lam="chonk" data-k="${esc(a.h)}" data-c="${esc(x.ten)}" data-s="${esc(S.ban)}" tabindex="0"${minh(x) ? ' aria-current="true"' : ''}` });
+  const [nay, truoc] = k.tong(tat), minh = x => S.tab === 'kenh' && S.kenh === a.h && S.cua === x.ten, dong = x => ({ ten: tenCh(x.ten), v: x.v, q, minh: minh(x), them: ` data-lam="chonk" data-k="${esc(a.h)}" data-c="${esc(x.ten)}" data-s="${esc(S.ban)}" tabindex="0"${minh(x) ? ' aria-current="true"' : ''}` });
   const dem = (ds, j) => new Set(ds.filter(x => Math.abs(x.s[j]) > .001 && !x.ten.startsWith(KHO_CHUNG)).map(x => x.ten)).size, moi = m.map(x => Object.entries(x).map(([ten, v]) => ({ ten, v, s: k.tong(v) }))), rieng = j => dem(moi.flat(), j);
   const phan = moi.map((ds, v) => { // từng khu vực: cửa hàng có đặt xếp trước, cửa hàng tuần trước đặt mà tuần này chưa đặt xếp sau
     const co = j => ds.filter(x => Math.abs(x.s[j]) > .001), xep = (x, y) => y.s[0] - x.s[0] || y.s[1] - x.s[1] || x.ten.localeCompare(y.ten, 'vi'), dat = co(0).sort(xep), chua = co(1).filter(x => !dat.includes(x)).sort(xep), n = dat.length + chua.length, het = a.du || n <= 45, tong = congNgay(k, ds.map(x => x.v)), [x, y] = k.tong(tong);
@@ -139,16 +152,16 @@ function ctKho(a) {
   return { ten: nhom === '' ? 'Sáu nhóm hàng chính' : nhom || a.k, than: `<div class="ctd"><p class="mo">Tồn sáng ${ngan(n)}</p><p class="cto"><b>${sl(nay.ton)}</b> ${dv}</p>${coHop ? `<p>${sl(nay.th)} hộp</p>` : ''}</div><h3>Từng ngày</h3>${bangCt([dv, 'Nhập', 'Bán', 'Tồn'], ds.map(d => { const z = q.theo.get(d), m = gom(z), khong = '<td class="mo">–</td>'; return hangCt(`<span>${ngan(d)}</span>${z.tinhBan ? `<span class="mo">bán ${banNgay(z)}</span>` : ''}`, [z.tinhBan ? o(m.moi, m.mh) : khong, z.tinhBan ? o(m.ban, m.bh) : khong, z.thieu.length ? `<td>${sl(m.ton)}<span class="mo">Thiếu ${z.thieu.join(', ')}</span></td>` : o(m.ton, m.th)]); }))}
   ${kho.length ? `<h3>Đang ở kho nào</h3>${bangCt(['Kho', 'thùng', 'kg'], kho.map(t => hangCt(esc(t[0]), [sl(t[1]), sl(t[2])])))}` : ''}${top.length ? `<h3>Lô đang còn</h3>${bangCt(['Lô', 'Hạn tồn', 'thùng'], top.map(y => hangCt(`${nhom == null ? '' : `<span>${esc(y.ten)}</span>`}<span class="mo">${y.lo ? 'về ' + ngan(y.lo) : ''}</span>`, [y.han ? y.han < n ? `<td class="do">${ngan(y.han)}</td>` : ngan(y.han) : '', sl(y.tong)])))}${lo.length > 12 ? `<p class="mo nho">Còn ${lo.length - 12} lô nữa, hạn xa hơn.</p>` : ''}` : ''}<p class="mo nho">Tồn là số lúc 8 giờ sáng. Nhập và bán tính từ 8 giờ sáng hôm trước.</p>` };
 }
-/* Xuất Excel trang Chi tiết kênh: đúng tuần, kênh, đơn vị và ngôn ngữ đang xem. Tổng là công thức, để sửa số trong Excel thì tổng tự đổi. */
+/* Phần chung của mọi file Excel: kiểu ô, bảng một tuần mỗi ngày một cột, bảng chéo, các dòng ghi chú và tên file. Tuần, đơn vị và ngôn ngữ theo đúng màn hình. Tổng là công thức, để sửa số trong Excel thì tổng tự đổi. */
 const XANH = 'D9EED8', NHAT = 'F0F6E9', XAM = '50625A';
-function bangXuat() {
-  const n = ngayXem(), h = S.kenh, c = h && S.cua, ban = h ? '' : S.ban, kc = khungTuan(n, d => d.ch), k = c ? kc : khungTuan(n), si = C().macDinh, d = s => NGU.ma === 'en' ? NGU.van(s) : s, thung = S.hdv === 'thung', tron = v => Math.round(v * 1e6) / 1e6, pt = v => Math.sign(v) * Math.round(Math.abs(v) * 100) / 100 || 0, co = k.w.filter(k.co), a = co[0], b = co.at(-1);
-  const kieu = new Map(), st = o => { const x = JSON.stringify(o); if (!kieu.has(x)) kieu.set(x, o); return kieu.get(x); };
-  const noi = t => t.startsWith(KHO_CHUNG) ? d('Kho chung') + ' ' + t.slice(KHO_CHUNG.length) : t, dv = z => d((heSo(z) || 1) !== 1 ? 'thùng' : z.dv.toLowerCase());
+function khungXuat(n, k) {
+  const d = s => NGU.ma === 'en' ? NGU.van(s) : s, tron = v => Math.round(v * 1e6) / 1e6, pt = v => Math.sign(v) * Math.round(Math.abs(v) * 100) / 100 || 0, chua = k.w.filter(x => D.ngay.has(x) && !D.ngay.get(x).ch);
+  const kieu = new Map(), st = o => { const x = JSON.stringify(o); if (!kieu.has(x)) kieu.set(x, o); return kieu.get(x); }, tieu = (t, giua) => ({ v: d(t), s: st({ dam: 1, xuong: 1, giua, nen: XANH }) }), dauFile = (tua, ghi) => [[{ v: tua, s: st({ dam: 1, co: 14 }) }], [{ v: ghi.filter(Boolean).map(d).join(' '), s: st({ mau: XAM }) }]];
+  const noi = t => t.startsWith(KHO_CHUNG) ? d('Kho chung') + ' ' + t.slice(KHO_CHUNG.length) : t, dv = z => d(donVi(z)), dai = (dong, i) => Math.min(38, Math.max(9, Math.max(...dong.slice(2).map(x => String(x[i]?.v ?? '').length)) + 2));
   /* dong nhận { dau: các ô chữ, v: bảy cặp [tuần này, tuần trước], q, so, dam }; cong là các đoạn [hàng đầu, hàng cuối] để tổng theo cột. */
   const bang = (k, ten, tua, ghi, dau, cac, loc) => {
-    const c = dau.length, B = k.coCu ? 3 : 1, C1 = c + B, C2 = C1 + 7, dong = [[{ v: tua, s: st({ dam: 1, co: 14 }) }], [{ v: ghi.filter(Boolean).map(d).join(' '), s: st({ mau: XAM }) }]];
-    const ngay = (x, cu) => ({ v: d(THN[T.thuCua(x)] + '\n' + ngan(x)), s: st({ dam: !cu, giua: 1, xuong: 1, nen: cu ? NHAT : XANH, mau: le(x) ? 'B80F2A' : cu ? XAM : '' }) }), tieu = (t, giua) => ({ v: d(t), s: st({ dam: 1, xuong: 1, giua, nen: XANH }) });
+    const c = dau.length, B = k.coCu ? 3 : 1, C1 = c + B, C2 = C1 + 7, dong = dauFile(tua, ghi);
+    const ngay = (x, cu) => ({ v: d(THN[T.thuCua(x)] + '\n' + ngan(x)), s: st({ dam: !cu, giua: 1, xuong: 1, nen: cu ? NHAT : XANH, mau: le(x) ? 'B80F2A' : cu ? XAM : '' }) });
     dong.push([...dau.map(t => tieu(t)), tieu('Tổng tuần này', 1), ...(k.coCu ? [tieu('Tổng tuần trước', 1), tieu('Tăng giảm', 1)] : []), ...k.w.map(x => ngay(x)), ...(k.coCu ? k.w.map(x => ngay(T.luiNgay(x, -7), 1)) : [])]);
     for (const x of cac) {
       const r = dong.length + 1, q = x.q || 1, g = [0, 1].map(j => x.v.map((y, i) => (j ? k.cung[i] : k.co(k.w[i])) && (y[0] || k.cung[i] && y[1]) ? tron(y[j] / q) : null)), [s0, s1] = g.map(y => tron(y.reduce((p, z) => p + (z || 0), 0)));
@@ -157,13 +170,28 @@ function bangXuat() {
       dong.push([...x.dau.map(v => ({ v, s: st({ dam: x.dam, nen }) })), { ...tong(s0, C1), s: st({ dam: 1, so, nen: XANH }) }, ...(k.coCu ? [{ ...tong(s1, C2), s: st({ dam: x.dam, so, nen, mau: XAM }) }, { v: s1 > 0 ? pt(s0 / s1 - 1) : '', f: `IF(${Z}>0,ROUND(${A}/${Z}-1,2),"")`, s: st({ dam: x.dam, so: '+0%;-0%;0%', nen }) }] : []),
         ...g[0].map((z, i) => ({ ...F(0, C1 + i, z), s: st({ dam: x.dam, so, nen: nen || (i > 4 ? NHAT : '') }) })), ...(k.coCu ? g[1].map((z, i) => ({ ...F(1, C2 + i, z), s: st({ dam: x.dam, so, nen, mau: XAM }) })) : [])]);
     }
-    const dai = i => Math.max(...dong.slice(2).map(x => String(x[i]?.v ?? '').length)); return { ten: d(ten), dong, dinh: [3, loc ? 0 : 2], loc: loc && cac.length ? [3, dong.length] : null, cao: { 1: 21, 3: 32 }, rong: [...dau.map((_, i) => Math.min(38, Math.max(9, dai(i) + 2))), ...(k.coCu ? [11, 11, 9] : [11]), ...Array(k.coCu ? 14 : 7).fill(8.5)] };
+    return { ten: d(ten), dong, dinh: [3, loc ? 0 : 2], loc: loc && cac.length ? [3, dong.length] : null, cao: { 1: 21, 3: 32 }, rong: [...dau.map((_, i) => dai(dong, i)), ...(k.coCu ? [11, 11, 9] : [11]), ...Array(k.coCu ? 14 : 7).fill(8.5)] };
   };
-  const ky = tenKy('tuan', n) + '.', luong = thung ? 'Số lượng theo thùng, mặt hàng chưa rõ quy cách giữ đơn vị bán.' : 'Số lượng theo đơn vị bán.', truoc = k.coCu && k.so < 7 && 'Tuần trước chỉ cộng những ngày tuần này đã có sổ.', chua = k.w.filter(x => D.ngay.has(x) && !D.ngay.get(x).ch);
+  /* Bảng chéo của cả tuần: mỗi cột một kênh, cot là [tên, chữ nhỏ bên dưới]; dòng nhận { dau, v: số của từng cột, dam }. */
+  const cheo = (ten, tua, ghi, dau, cot, cac) => {
+    const c = dau.length, A = T.tenCot(c + 1), Z = T.tenCot(c + cot.length), dong = [...dauFile(tua, ghi), [...dau.map(t => tieu(t)), tieu('Tổng tuần này', 1), ...cot.map(([t, phu]) => ({ v: d(t) + (phu ? '\n' + phu : ''), s: st({ dam: 1, giua: 1, xuong: 1, nen: XANH }) }))]];
+    for (const x of cac) {
+      const r = dong.length + 1, g = x.v.map(z => Math.abs(z) > 1e-6 ? tron(z) : null), so = g.some(z => z % 1) ? '#,##0.0' : '#,##0', nen = x.dam ? XANH : '';
+      dong.push([...x.dau.map(v => ({ v, s: st({ dam: x.dam, nen }) })), { v: tron(g.reduce((p, z) => p + (z || 0), 0)), f: `SUM(${A}${r}:${Z}${r})`, s: st({ dam: 1, so, nen: XANH }) }, ...g.map(v => ({ v, s: st({ dam: x.dam, so, nen }) }))]);
+    }
+    return { ten: d(ten), dong, dinh: [3, 2], loc: cac.length ? [3, dong.length] : null, cao: { 1: 21, 3: 32 }, rong: [...dau.map((_, i) => dai(dong, i)), 11, ...cot.map(([t, phu]) => Math.min(16, Math.max(8.5, t.length + 2, (phu || '').length + 2)))] };
+  };
+  const co = k.w.filter(k.co), a = co[0], b = co.at(-1), tenFile = ten => `${ten} ${a === b ? '' : (a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) : ngan(a)) + '-'}${ngan(b)}.xlsx`.replace(/[\\/:*?"<>|]/g, ' ');
+  return { d, noi, dv, bang, cheo, tenFile, chua, mot: z => ({ dau: [d(z.mat), dv(z)], v: z.v, q: heSo(z) || 1 }), ky: tenKy('tuan', n) + '.', luong: S.hdv === 'thung' ? 'Số lượng theo thùng, mặt hàng chưa rõ quy cách giữ đơn vị bán.' : 'Số lượng theo đơn vị bán.', GHI: GHI_VUNG.trim(), KHO: 'Hàng giao vào kho chung thì sổ Misa không ghi từng cửa hàng.',
+    truoc: k.coCu && k.so < 7 && 'Tuần trước chỉ cộng những ngày tuần này đã có sổ.', chuaCo: chua.length && `Chưa có cửa hàng của ${chua.map(ngan).join(', ')}, nạp lại sổ ngày đó để xem.` };
+}
+/* Trang Chi tiết kênh, đúng kênh, cửa hàng hoặc bạn sale đang xem. */
+function bangXuat() {
+  const n = ngayXem(), h = S.kenh, c = h && S.cua, ban = h ? '' : S.ban, kc = khungTuan(n, d => d.ch), k = c ? kc : khungTuan(n), si = C().macDinh, { d, noi, mot, bang, tenFile, ky, luong, truoc, chuaCo, GHI, KHO } = khungXuat(n, k);
   const { ds, giam, vung } = soKenh(k, ban), bot = g => g.length ? d('Đã trừ chiết khấu, hàng trả:') + ' ' + g.map(x => (h ? '' : x.ht + ' ') + d(ngan(x.n)) + ' (' + d(tien(x.v)) + ')').join(', ') + '.' : '', kenh = h ? [h] : ds.map(x => x.ten);
-  const chuaCo = chua.length && `Chưa có cửa hàng của ${chua.map(ngan).join(', ')}, nạp lại sổ ngày đó để xem.`, ten = h ? d('Chi tiết kênh') + ' ' + tenKenh(h) + (c ? ' ' + noi(c) : '') : d(ban ? 'Các kênh của ' + tenGoi(ban) : 'Tất cả kênh'), tua = c ? tenKenh(h) + ', ' + noi(c) : ten, TR = v => v.map(y => y.map(z => z / 1e6)), mot = z => ({ dau: [d(z.mat), dv(z)], v: z.v, q: heSo(z) || 1 });
+  const ten = h ? d('Chi tiết kênh') + ' ' + tenKenh(h) + (c ? ' ' + noi(c) : '') : d(ban ? 'Các kênh của ' + tenGoi(ban) : 'Tất cả kênh'), tua = c ? tenKenh(h) + ', ' + noi(c) : ten, TR = v => v.map(y => y.map(z => z / 1e6));
   /* Mọi trang có cột Khu vực: hết HCM rồi tới HN, kênh nào có cả hai nơi thì nằm ở cả hai phần. */
-  const K_ = ['Khu vực', ...(h ? [] : ban ? ['Kênh'] : ['Kênh', 'Sale'])], kenh_ = t => h ? [] : ban ? [t] : [t, saleCua(t)], sheets = [], GHI = GHI_VUNG.trim(), tien_ = (v, ds) => ({ dau: [v, d('Doanh số'), d('triệu đồng')], v: TR(ds), so: '#,##0.0' }), kg_ = (v, kg) => ({ dau: [v, d('Tổng'), 'kg'], v: kg, dam: 1 });
+  const K_ = ['Khu vực', ...(h ? [] : ban ? ['Kênh'] : ['Kênh', 'Sale'])], kenh_ = t => h ? [] : ban ? [t] : [t, saleCua(t)], sheets = [], tien_ = (v, ds) => ({ dau: [v, d('Doanh số'), d('triệu đồng')], v: TR(ds), so: '#,##0.0' }), kg_ = (v, kg) => ({ dau: [v, d('Tổng'), 'kg'], v: kg, dam: 1 });
   if (h) {
     const r = hangNgay(k, h, c), t = !c && tachDs(k, h, r.ds), phan = VUNG.map((ten, v) => ({ ten, r: hangNgay(kc, h, c, v), ds: t && t[v] })).filter(x => x.r.hang.length || x.ds && k.tong(x.ds).some(Boolean));
     sheets.push(bang(k, 'Theo ngày', tua, [ky, luong, 'Không gồm hàng tặng.', truoc, GHI, chuaCo, !c && bot(giam.filter(x => x.ht === h))], [...K_, 'Mặt hàng', 'Đơn vị'], [...(phan.length > 1 ? [...(c ? [] : [tien_(CA_HAI, r.ds)]), kg_(CA_HAI, r.kg)] : []), ...phan.flatMap(x => [...(x.ds ? [tien_(x.ten, x.ds)] : []), ...xepHang(kc, x.r.hang).map(mot).map(y => ({ ...y, dau: [x.ten, ...y.dau] })), kg_(x.ten, x.r.kg)])]));
@@ -176,18 +204,43 @@ function bangXuat() {
   if (!c) { // từng cửa hàng: cửa hàng lấy nhiều đứng trước, các mặt hàng của một cửa hàng nằm liền nhau
     const ch = VUNG.map(() => ({})); kc.qua(cuaHangNgay, (o, i, j) => { const x = (ch[o.bac][o.ht] ||= {})[o.ten] ||= { kg: kc.trong(), m: {} }, z = x.m[o.mat + '|' + o.dvq] ||= { mat: o.mat, dv: o.dvq, kg: 0, v: kc.trong() }; x.kg[i][j] += o.kgq || 0; z.kg += o.kgq || 0; z.v[i][j] += o.slq || 0; });
     const dong = ch.flatMap((m, v) => (h ? [h] : vung[v].ds.map(x => x.ten)).flatMap(t => Object.entries(m[t] || {}).map(([ten, x]) => ({ ten, s: kc.tong(x.kg), m: x.m })).sort((x, y) => y.s[0] - x.s[0] || y.s[1] - x.s[1] || x.ten.localeCompare(y.ten, 'vi')).flatMap(x => xepHang(kc, Object.values(x.m).filter(z => kc.tong(z.v).some(y => Math.abs(y) > .001))).map(mot).map(y => ({ ...y, chung: x.ten.startsWith(KHO_CHUNG), dau: [VUNG[v], ...kenh_(t), noi(x.ten), ...y.dau] })))));
-    sheets.push(bang(kc, h === si ? 'Khách' : 'Cửa hàng', tua, [ky, luong, 'Không gồm hàng tặng.', truoc, GHI, dong.some(x => x.chung) && 'Hàng giao vào kho chung thì sổ Misa không ghi từng cửa hàng.', chuaCo], [...K_, h === si ? 'Khách' : kenh.includes(si) ? 'Cửa hàng, khách' : 'Cửa hàng', 'Mặt hàng', 'Đơn vị'], dong, true));
+    sheets.push(bang(kc, h === si ? 'Khách' : 'Cửa hàng', tua, [ky, luong, 'Không gồm hàng tặng.', truoc, GHI, dong.some(x => x.chung) && KHO, chuaCo], [...K_, h === si ? 'Khách' : kenh.includes(si) ? 'Cửa hàng, khách' : 'Cửa hàng', 'Mặt hàng', 'Đơn vị'], dong, true));
   }
-  return { ten: `${ten} ${a === b ? '' : (a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) : ngan(a)) + '-'}${ngan(b)}.xlsx`.replace(/[\\/:*?"<>|]/g, ' '), sheets };
+  return { ten: tenFile(ten), sheets };
+}
+/* Trang Chi tiết sản phẩm, xếp theo bảng chữ cái. Một sản phẩm: từng kênh rồi từng cửa hàng theo ngày. Mọi sản phẩm hoặc một nhóm hàng: bảng sản phẩm x kênh của cả tuần, từng sản phẩm theo ngày, rồi từng kênh theo ngày. */
+function bangXuatSp() {
+  const n = ngayXem(), sp = S.sp, nhom = sp ? '' : S.nhom, kc = khungTuan(n, d => d.ch), k = khungTuan(n), ds = sanPham(k, kc, m => sp ? m === sp : !nhom || nhomSp(m) === nhom), { d, noi, dv, bang, cheo, tenFile, chua, ky, luong, truoc, chuaCo, GHI, KHO } = khungXuat(n, k);
+  const ten = sp ? d('Chi tiết sản phẩm') + ' ' + d(sp) : d(nhom || 'Tất cả sản phẩm'), tua = sp ? d(sp) : ten, ghi = [ky, luong, 'Không gồm hàng tặng và ký gửi.', truoc, GHI], sheets = [], hs = z => heSo(z) || 1, nay = v => kc.tong(v)[0];
+  const phan = VUNG.map((ten, v) => ({ v, ten, l: ds.map(z => ({ ...z, v: congNgay(kc, Object.values(z.vung[v])) })).filter(z => coSo(kc, z.v)), hang: kenhSp(kc, ds, v) })).filter(x => x.hang.length), hai = phan.length > 1;
+  if (sp) {
+    const tat = hai ? tongSp(k, ds) : [], moc = {}; let hang = 4 + tat.length; // hàng kế tiếp trong file; moc là các dòng tổng khu vực theo đơn vị
+    const khu = phan.flatMap(x => {
+      const t = tongSp(kc, x.l), dau = hang + t.length, dong = [...t.map((y, i) => { // tổng theo đơn vị: cộng đúng những dòng cùng đơn vị ở dưới
+        const cong = []; x.hang.forEach((z, j) => { const r = dau + j, u = cong.at(-1); if (donVi(z) !== y.dv) return; if (u && u[1] === r - 1) u[1] = r; else cong.push([r, r]); }); (moc[y.dv] ||= []).push([hang + i, hang + i]);
+        return { dau: [x.ten, d('Tổng'), '', d(y.dv)], v: y.v, dam: 1, cong }; }), ...x.hang.map(z => ({ dau: [x.ten, d(z.h), saleCua(z.h), dv(z)], v: z.v, q: hs(z) }))]; hang += dong.length; return dong; });
+    const ch = {}; kc.qua(cuaHangNgay, (o, i, j) => { if (o.mat !== sp) return; const z = ch[[o.bac, o.ht, o.ten, o.dvq].join('|')] ||= { b: o.bac, h: o.ht, ten: o.ten, mat: o.mat, dv: o.dvq, v: kc.trong() }; z.v[i][j] += o.slq || 0; });
+    const cua = Object.values(ch).filter(z => coSo(kc, z.v)).sort((x, y) => x.b - y.b || abc(x.h, y.h) || abc(noi(x.ten), noi(y.ten)));
+    sheets.push(bang(k, 'Theo kênh', tua, [...ghi, chuaCo], ['Khu vực', 'Kênh', 'Sale', 'Đơn vị'], [...tat.map(y => ({ dau: [CA_HAI, d('Tổng'), '', d(y.dv)], v: y.v, dam: 1, cong: chua.length ? null : moc[y.dv] })), ...khu]),
+      bang(kc, 'Cửa hàng', tua, [...ghi, cua.some(z => z.ten.startsWith(KHO_CHUNG)) && KHO, chuaCo], ['Khu vực', 'Kênh', 'Sale', cua.some(z => z.h === C().macDinh) ? 'Cửa hàng, khách' : 'Cửa hàng', 'Đơn vị'], cua.map(z => ({ dau: [VUNG[z.b], d(z.h), saleCua(z.h), noi(z.ten), dv(z)], v: z.v, q: hs(z) })), true));
+  } else {
+    const kg = VUNG.map(() => ({})), cot = [...new Set(phan.flatMap(x => x.hang.filter(z => Math.abs(nay(z.v)) > .001).map(z => z.h)))].sort(abc), kg_ = (ten, v) => ({ dau: [ten, d('Tổng'), 'kg'], v, dam: 1 });
+    kc.qua(cuaHangNgay, (o, i, j) => { if (!j && (!nhom || nhomSp(o.mat) === nhom)) kg[o.bac][o.ht] = (kg[o.bac][o.ht] || 0) + (o.kgq || 0); });
+    sheets.push(cheo('Sản phẩm x kênh', tua, [...ghi.filter(x => x !== truoc), chuaCo], ['Khu vực', 'Sản phẩm', 'Đơn vị'], cot.map(h => [h, saleCua(h) && tenGoi(saleCua(h))]), phan.flatMap(x => [kg_(x.ten, cot.map(h => kg[x.v][h] || 0)), ...x.l.filter(z => Object.values(z.vung[x.v]).some(v => Math.abs(nay(v)) > .001)).map(z => ({ dau: [x.ten, d(z.mat), dv(z)], v: cot.map(h => z.vung[x.v][h] ? nay(z.vung[x.v][h]) / hs(z) : 0) }))])),
+      bang(k, 'Theo ngày', tua, [...ghi, chuaCo], ['Khu vực', 'Sản phẩm', 'Đơn vị'], [...(hai ? [kg_(CA_HAI, congNgay(k, ds.map(z => z.kgv)))] : []), ...phan.flatMap(x => [kg_(x.ten, congNgay(kc, ds.map(z => z.kgVung[x.v]))), ...x.l.map(z => ({ dau: [x.ten, d(z.mat), dv(z)], v: z.v, q: hs(z) }))])]),
+      bang(k, 'Theo kênh', tua, [...ghi, chuaCo], ['Khu vực', 'Sản phẩm', 'Kênh', 'Sale', 'Đơn vị'], phan.flatMap(x => x.l.flatMap(z => kenhSp(kc, [ds.find(y => y.mat === z.mat && y.dv === z.dv)], x.v).map(y => ({ dau: [x.ten, d(z.mat), d(y.h), saleCua(y.h), dv(y)], v: y.v, q: hs(y) })))), true));
+  }
+  return { ten: tenFile(ten), sheets };
 }
 let dangXuat = false;
-async function xuatKenh() {
+async function xuat(lap) {
   if (dangXuat) return; dangXuat = true;
-  try { const x = bangXuat(); await taiFile(x.ten, await T.ghiXlsx(x.sheets), 'Đã xuất file Excel.', 'Chưa xuất được file Excel, thử lại sau ít phút.'); } finally { dangXuat = false; }
+  try { const x = lap(); await taiFile(x.ten, await T.ghiXlsx(x.sheets), 'Đã xuất file Excel.', 'Chưa xuất được file Excel, thử lại sau ít phút.'); } finally { dangXuat = false; }
 }
 const HOP = {
   ct: chiTiet, lich: bangLich,
   chonkenh: a => ({ ten: 'Chọn kênh', than: `<div class="chonw"><label class="o"><span>Tìm kênh, cửa hàng, bạn sale</span><input id="timkenh" type="search" value="${esc(a.tim || '')}" autocomplete="off"></label><div id="dskenh">${dsKenh(a)}</div></div>` }),
+  chonsp: a => ({ ten: 'Chọn sản phẩm', cuon: a.mo, than: `<div class="chonw"><label class="o"><span>Tìm sản phẩm, nhóm hàng, kênh</span><input id="timsp" type="search" value="${esc(a.tim || '')}" autocomplete="off"></label><div id="dssp">${dsSanPham(a)}</div></div>` }),
   viec: a => { const v = a.id ? D.viec.get(a.id) || {} : a.san || {}; return {
     ten: a.id ? 'Sửa việc' : 'Thêm việc', nut: 'Lưu việc', xoa: a.id && 'Xoá',
     than: o('ten', 'Việc cần làm', v.ten, { dai: 3, can: 1 }) + doi(o('han', 'Hạn', v.han || (a.id ? '' : homNay()), { kieu: 'date' }), o('muc', 'Mức', v.muc || 'thuong', { ds: MUC })) + doi(o('ai', 'Người làm', v.ai, { goi: SALE() }), o('ht', 'Kênh', v.ht, { goi: KENH() })) + o('ghiChu', 'Ghi chú', v.ghiChu, { dai: 2 }) + (v.nguon ? `<p class="mo nho">Nguồn: ${esc(v.nguon)}</p>` : ''),
@@ -255,15 +308,15 @@ const gio = l => { if (!l) return ''; const d = new Date(l); return String(d.get
 const dsGia = (tim = '') => { const g = cfg('giavon'), q = khongDau((tim || '').trim()), ds = Object.keys(g.gia).filter(m => !q || khongDau(m + NGU.tim(T.tenMa(m))).includes(q)); return ds.map(m => `<li><button type="button" data-lam="hop" data-hop="giasua" data-id="${esc(m)}" data-ve="gia"><b>${esc(T.tenMa(m))}</b><span>${f0.format(g.gia[m])}</span></button></li>`).join('') || '<li class="mo" style="padding:12px 0">Không có mã nào khớp.</li>'; };
 
 function veHop() {
-  const h = HOP[S.hop.ten](S.hop.args || {}), cuon = $('.hthan', hopEl)?.scrollTop, cung = hopEl.dataset.ten === S.hop.ten;
+  const h = HOP[S.hop.ten](S.hop.args || {}), cuon = $('.hthan', hopEl)?.scrollTop, cung = hopEl.open && hopEl.dataset.ten === S.hop.ten;
   hopEl.dataset.ten = S.hop.ten; document.body.append($('#tin'));
   hopEl.innerHTML = `<div class="hdau">${S.hop.ve ? `<button type="button" data-lam="vehop" aria-label="Quay lại" style="margin-left:-12px">${ic('trai')}</button>` : ''}<h2 id="hopten" tabindex="-1">${esc(h.ten)}</h2><button type="button" data-lam="donghop" aria-label="Đóng">${ic('dong')}</button></div><form class="hthan" id="bieu" novalidate>${h.than}<p class="bao loi" id="loibieu" role="alert" hidden></p></form>${h.nut || h.chan || h.xoa ? `<div class="hchan">${h.nut ? `<button class="nut" type="submit" form="bieu">${esc(h.nut)}</button>` : ''}${h.chan || ''}${h.xoa ? `<button type="button" class="nut xoa" data-lam="xoahop">${esc(h.xoa)}</button>` : ''}</div>` : ''}`;
   if (cung && cuon) $('.hthan', hopEl).scrollTop = cuon;
   if (!hopEl.open) hopEl.showModal(); datTin();
-  if (!cung) $('#hopten').focus({ preventScroll: true });
+  if (!cung) { $('#hopten').focus({ preventScroll: true }); if (h.cuon) $$('.dsk > li', hopEl).find(x => x.dataset.sp === h.cuon)?.scrollIntoView({ block: 'start' }); }
 }
 /* Dữ liệu đổi khi một danh sách đang mở thì vẽ lại danh sách đó, trừ lúc đang gõ dở. */
-const DSACH = ['ct', 'lich', 'chonkenh', 'dulieu', 'ton', 'dslo', 'so', 'songay', 'skho', 'skngay', 'he', 'gia'];
+const DSACH = ['ct', 'lich', 'chonkenh', 'chonsp', 'dulieu', 'ton', 'dslo', 'so', 'songay', 'skho', 'skngay', 'he', 'gia'];
 DH.hopTheo = () => { if (S.hop && DSACH.includes(S.hop.ten) && !$$('input, select', hopEl).some(x => x === document.activeElement || x.id !== 'timgia' && (x.tagName === 'SELECT' ? x.selectedIndex > 0 : x.value !== x.defaultValue))) veHop(); };
 function moHop(ten, args = {}, ve_ = null) { S.hop = { ten, args, ve: ve_ }; veHop(); }
 function dongHop() { S.hop = null; if (hopEl.open) hopEl.close(); }
@@ -294,7 +347,7 @@ function vanSale(s) {
   const hn = homNay(), kenh = C().he.filter(h => h.sale === s).map(h => h.ten), vi = viecMo().filter(v => v.ai && khongDau(s).includes(khongDau(v.ai)) || v.ht && kenh.includes(v.ht) && !v.ai), da = new Set(vi.map(v => v.khoa)), cb = canh().filter(x => x.sale === s && x.muc !== 'xanh' && !da.has(x.khoa)).slice(0, 5), ra = ['Gửi ' + s + ', việc cần xem ngày ' + ngan(hn) + ':', ''];
   let i = 0; for (const v of vi.slice(0, 6)) ra.push(++i + '. ' + v.ten + (v.han ? ' (hạn ' + ngan(v.han) + ')' : '')); for (const x of cb) ra.push(++i + '. ' + x.viec + '. ' + x.ct);
   if (!i) ra.push('Hôm nay chưa có việc nào cần xử lý riêng.');
-  const n = moiNhat(); if (n) { const k = kyXem('tuan', n), g = k.g.filter(o => !o.tang && kenh.includes(o.ht) && o.nhom !== 'Khác'), m = T.soLuong(g, null, C()).slice(0, 4).sort((a, b) => (b.ban || b.kyGui) - (a.ban || a.kyGui)); if (m.length) ra.push('', 'Hàng bán nhiều nhất tuần này ở các kênh của ' + s + ': ' + m.map(x => x.mat + ' ' + sl(x.ban || x.kyGui) + ' ' + x.dv.toLowerCase()).join(', ') + '.'); }
+  const n = moiNhat(); if (n) { const k = kyXem('tuan', n), g = k.g.filter(o => !o.tang && kenh.includes(o.ht) && T.laHang(o.mat)), m = T.soLuong(g, null, C()).slice(0, 4).sort((a, b) => (b.ban || b.kyGui) - (a.ban || a.kyGui)); if (m.length) ra.push('', 'Hàng bán nhiều nhất tuần này ở các kênh của ' + s + ': ' + m.map(x => x.mat + ' ' + sl(x.ban || x.kyGui) + ' ' + x.dv.toLowerCase()).join(', ') + '.'); }
   if (i) ra.push('', 'Có gì vướng thì báo lại sớm để cùng xử lý.');
   return ra.join('\n');
 }
@@ -414,15 +467,20 @@ const LAM = {
   nap: () => $('#chonfile').click(),
   napnot: () => { const a = S.hop.args, x = a.cho.shift(); moHop(...x, a.cho.length ? { ten: 'nap', args: a } : null); },
   hop: e => { if (!$('#tin button')) $('#tin').innerHTML = ''; const d = e.dataset, ve_ = d.ve && S.hop ? { ten: S.hop.ten, args: S.hop.args, ve: S.hop.ve } : null; moHop(d.hop, d.id ? { id: d.id } : d.cho ? { cho: d.cho } : {}, ve_); },
-  donghop: dongHop, vehop: veLai, xuatkenh: xuatKenh,
+  donghop: dongHop, vehop: veLai, xuatkenh: () => xuat(bangXuat), xuatsp: () => xuat(bangXuatSp),
   xoahop: () => { const h = HOP[S.hop.ten](S.hop.args || {}); veLai(); h.boXoa(); },
   lui: e => xemNgay(cuoiKy(e.dataset.v, T.luiNgay(dauKy(e.dataset.v, ngayXem()), -1))), toi: e => { const x = T.luiNgay(hetKy(e.dataset.v, ngayXem()), 1); if (x <= homNay()) xemNgay(cuoiKy(e.dataset.v, x)); },
   lich: () => moHop('lich', { t: ngayXem().slice(0, 7) }), ctdoi: e => { S.hop.args.n = e.dataset.n; veHop(); }, ctdu: () => { S.hop.args.du = 1; veHop(); }, lichdoi: e => { S.hop.args.t = e.dataset.n; veHop(); },
   chonky: e => { const { v, n } = e.dataset; if (S.tab === 'ban-hang') S.ky = v; dongHop(); xemNgay(v === 'ngay' ? n : cuoiKy(v, n)); }, ngay: e => xemNgay(e.dataset.n),
   xemkenh: e => { S.kenh = e.dataset.k; S.cua = ''; ve(); scrollTo(0, 0); },
-  chonk: e => { const { k = '', c = '', s = '' } = e.dataset; Object.assign(S, { kenh: k, cua: c, ban: s }); dongHop(); ve(); scrollTo(0, 0); },
+  chonk: e => { const { k = '', c = '', s = '' } = e.dataset; Object.assign(S, { kenh: k, cua: c, ban: s }); dongHop(); if (S.tab !== 'kenh') { location.hash = '#kenh'; return; } ve(); scrollTo(0, 0); },
   chonkenh: () => { moHop('chonkenh', { mo: S.kenh }); if (S.kenh) $$('#dskenh [data-kenh]').find(x => x.dataset.kenh === S.kenh)?.scrollIntoView({ block: 'start' }); },
   xoch: e => { const a = S.hop.args, k = e.dataset.k; a.mo = a.mo === k ? '' : k; $('#dskenh').innerHTML = dsKenh(a); $$('#dskenh [data-lam=xoch]').find(x => x.dataset.k === k)?.focus({ preventScroll: true }); },
+  xemsp: e => { S.sp = e.dataset.k; ve(); scrollTo(0, 0); },
+  laysp: e => { const { k = '', s = '' } = e.dataset; Object.assign(S, { sp: k, nhom: s }); dongHop(); ve(); scrollTo(0, 0); },
+  chonsp: () => moHop('chonsp', { mo: S.sp }),
+  xosp: e => { const a = S.hop.args, k = e.dataset.k; a.mo = a.mo === k ? '' : k; $('#dssp').innerHTML = dsSanPham(a); $$('#dssp [data-lam=xosp]').find(x => x.dataset.k === k)?.focus({ preventScroll: true }); },
+  spkenh: e => { const { h, m, u, v } = e.dataset; moHop('ct', { l: 'ch', h, m, u, v: +v }, { ten: 'chonsp', args: { ...S.hop.args, mo: m } }); },
   xemngay: e => { dongHop(); location.hash = '#hom-nay'; xemNgay(e.dataset.n); },
   xemtuan: () => { S.ky = 'tuan'; },
   khongay: e => { S.kho = e.dataset.n === khoKQ().moi ? null : e.dataset.n; ve(); }, xemkho: e => { dongHop(); S.kho = e.dataset.n === khoKQ().moi ? null : e.dataset.n; location.hash = '#kho'; ve(); },
@@ -446,7 +504,7 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-la
 const moCt = e => { const t = e.target.closest?.('[data-ct]'); if (!t || e.target.closest('button, a, input') || hopEl.contains(t)) return; const tr = t.closest('tr[data-ct]'); e.preventDefault(); moHop('ct', { ...(tr ? JSON.parse(tr.dataset.ct) : {}), ...JSON.parse(t.dataset.ct) }); };
 document.addEventListener('click', moCt); document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.matches?.('tr[data-ct]')) moCt(e); else if (e.target.matches?.('tr[data-lam]')) e.target.click(); });
 document.addEventListener('change', e => { const t = e.target; if (t.id === 'chonfile') { const f = [...t.files]; t.value = ''; napFile(f); } if (t.dataset.doi === 'soan') moHop('soan', { cho: t.value }, S.hop.ve); });
-document.addEventListener('input', e => { const t = e.target; if (t.id === 'tim') { S.tim = t.value; $('#dsh').innerHTML = veDsHang(kyXem(S.ky, ngayXem())); } if (t.id === 'timgia') { S.hop.args.tim = t.value; $('#dsgia').innerHTML = dsGia(t.value); } if (t.id === 'timkenh') { S.hop.args = { tim: t.value }; $('#dskenh').innerHTML = dsKenh(S.hop.args); $('.hthan', hopEl).scrollTop = 0; } });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'tim') { S.tim = t.value; $('#dsh').innerHTML = veDsHang(kyXem(S.ky, ngayXem())); } if (t.id === 'timgia') { S.hop.args.tim = t.value; $('#dsgia').innerHTML = dsGia(t.value); } if (t.id === 'timkenh') { S.hop.args = { tim: t.value }; $('#dskenh').innerHTML = dsKenh(S.hop.args); $('.hthan', hopEl).scrollTop = 0; } if (t.id === 'timsp') { S.hop.args = { tim: t.value }; $('#dssp').innerHTML = dsSanPham(S.hop.args); $('.hthan', hopEl).scrollTop = 0; } });
 document.addEventListener('toggle', e => { const d = e.target, id = d.dataset?.mo; if (!id) return; if (d.open) S.mo[id] = true; else delete S.mo[id]; if (d.open && d.classList.contains('mh') && !$(':scope > div', d)) { const k = kyXem(S.ky, ngayXem()), x = k.sl.find(y => 'mh' + maKhoa(y.k) === id); if (x) d.insertAdjacentHTML('beforeend', chiTietHang(x, k)); } }, true);
 document.addEventListener('focusout', e => { if (e.target.id === 'tim') xinVe(); });
 let keo = 0;
@@ -460,7 +518,7 @@ document.addEventListener('visibilitychange', sangNgay); setInterval(sangNgay, 6
 
 /* ---------- Khởi động, giữ nguyên chỗ đang xem khi app cập nhật bản mới ---------- */
 const truong = () => S.hop ? Object.fromEntries($$('#bieu [name], #o-cho').map(x => [x.id, x.value])) : null;
-window.claude?.hot?.snapshot?.(() => ({ s: { ngay: S.ngay, ky: S.ky, xep: S.xep, kieu: S.kieu, tuan: S.tuan, tdo: S.tdo, kho: S.kho, kdo: S.kdo, hdv: S.hdv, kenh: S.kenh, cua: S.cua, ban: S.ban, tim: S.tim, mo: S.mo }, ngu: NGU.ma, hop: S.hop && S.hop.ten !== 'nap' ? S.hop : null, truong: truong() }));
+window.claude?.hot?.snapshot?.(() => ({ s: { ngay: S.ngay, ky: S.ky, xep: S.xep, kieu: S.kieu, tuan: S.tuan, tdo: S.tdo, kho: S.kho, kdo: S.kdo, hdv: S.hdv, kenh: S.kenh, cua: S.cua, ban: S.ban, sp: S.sp, nhom: S.nhom, tim: S.tim, mo: S.mo }, ngu: NGU.ma, hop: S.hop && S.hop.ten !== 'nap' ? S.hop : null, truong: truong() }));
 function batDau(d) {
   Object.assign(S, d?.s || {}); if (d?.ngu) NGU.doi(d.ngu); S.tab = location.hash.slice(1) || 'hom-nay'; doiTrang();
   moKho().then(() => { if (d?.hop && HOP[d.hop.ten]) { const cho = setInterval(() => { if (!D.cfg.size && K.loai === 'db') return; clearInterval(cho); try { S.hop = d.hop; veHop(); for (const id in d.truong || {}) { const e = document.getElementById(id); if (e) { e.value = d.truong[id]; if (id === 'o-van') NGU.giu(e); } } } catch { dongHop(); } }, 150); setTimeout(() => clearInterval(cho), 8000); } });

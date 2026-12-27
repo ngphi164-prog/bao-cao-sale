@@ -116,6 +116,30 @@ Số lượng theo thùng, mặt hàng chưa rõ quy cách giữ đơn vị bán
 Tuần trước chỉ cộng những ngày tuần này đã có sổ. => Last week only adds up the days already in this week's ledger.
 Tuần này chưa có đơn => No orders this week
 Doanh số từng kênh => Revenue by channel
+Chi tiết sản phẩm => Product details
+Sản phẩm => Product
+Tất cả sản phẩm => All products
+Mọi sản phẩm => All products
+Mọi kênh => All channels
+Chọn sản phẩm => Choose a product
+Tìm sản phẩm, nhóm hàng, kênh => Find a product, group or channel
+Theo nhóm hàng => By product group
+Theo sản phẩm => By product
+Hàng khác => Other goods
+Số bán trong {}. => Sold in {}.
+Số bán trong tuần {}. => Sold in the week {}.
+tấn => t
+{} kênh => {} channel(s)
+{} sản phẩm => {} product(s)
+Không tìm thấy sản phẩm nào. => No product found.
+Số lượng từng sản phẩm => Quantity by product
+Bấm vào một sản phẩm để xem từng kênh bán bao nhiêu. => Tap a product to see how much each channel sold.
+Bấm vào một kênh để xem cửa hàng nào đặt. => Tap a channel to see which stores ordered.
+Sản phẩm này chưa bán trong tuần. => This product has not sold yet this week.
+Sản phẩm này không bán trong tuần. => This product did not sell that week.
+Các sản phẩm này không bán trong tuần. => These products did not sell that week.
+Tuần này không có đơn => No orders that week
+Sản phẩm x kênh => Products x channels
 Doanh số {} => Revenue {}
 triệu đồng => VND million
 Bấm vào một kênh để xem từng mặt hàng. => Tap a channel to see its items.
@@ -1000,11 +1024,11 @@ File kho ghi ngày {} ở tương lai. Kiểm tra lại ngày ở đầu bảng 
 `;
 
 /* ---------- Tên hàng: đọc theo từng phần rồi ghép lại kiểu tiếng Anh ---------- */
-const LOAI = [['nấm kim châm vàng', 'golden enoki mushroom'], ['combo lẩu nấm', 'mushroom hotpot combo'], ['lẩu nấm', 'mushroom hotpot'], ['nho mẫu đơn', 'Shine Muscat'], ['mẫu đơn', 'Shine Muscat'], ['nho đen', 'black grape'], ['nho đỏ', 'red grape'], ['nho xanh', 'green grape'], ['nho', 'grape'], ['dâu tây', 'strawberry'], ['dâu', 'strawberry'], ['hồng giòn', 'sweet persimmon'], ['hồng', 'persimmon'], ['lê nâu', 'brown pear'], ['lê', 'pear'],
-  ['nấm kim châm', 'enoki mushroom'], ['nấm nâu', 'brown mushroom'], ['nấm trắng', 'white mushroom'], ['nấm đông cô', 'shiitake mushroom'], ['đông cô', 'shiitake mushroom'], ['nấm sò', 'oyster mushroom'], ['nấm đùi gà baby', 'baby king oyster mushroom'], ['nấm đùi gà', 'king oyster mushroom'], ['nấm mỡ', 'button mushroom'], ['nấm', 'mushroom'], ['việt quất', 'blueberry'], ['táo xanh', 'green apple'], ['táo', 'apple'],
+const LOAI = [['nấm kim châm vàng', 'golden enoki mushroom'], ['combo lẩu nấm', 'mushroom hotpot combo'], ['lẩu nấm', 'mushroom hotpot'], ['nho mẫu đơn', 'Shine Muscat'], ['mẫu đơn', 'Shine Muscat'], ['nho rượu', 'grape'], ['nho đen', 'black grape'], ['nho đỏ', 'red grape'], ['nho xanh', 'green grape'], ['nho', 'grape'], ['dâu tây', 'strawberry'], ['dâu', 'strawberry'], ['hồng giòn', 'sweet persimmon'], ['hồng', 'persimmon'], ['lê nâu', 'brown pear'], ['lê', 'pear'],
+  ['nấm kim châm', 'enoki mushroom'], ['nấm nâu', 'brown mushroom'], ['nấm trắng', 'white mushroom'], ['nấm đông cô', 'shiitake mushroom'], ['đông cô', 'shiitake mushroom'], ['nấm sò', 'oyster mushroom'], ['nấm đùi gà baby', 'baby king oyster mushroom'], ['nấm đùi gà', 'king oyster mushroom'], ['nấm mỡ', 'button mushroom'], ['nấm', 'mushroom'], ['việt quất', 'blueberry'], ['táo tàu', 'jujube'], ['táo đỏ', 'red apple'], ['táo xanh', 'green apple'], ['táo', 'apple'],
   ['quýt vàng', 'yellow mandarin'], ['quýt', 'mandarin'], ['cam vàng', 'orange'], ['cam', 'orange'], ['chanh vàng', 'lemon'], ['chanh', 'lime'], ['kim quất', 'kumquat'], ['lựu đỏ', 'red pomegranate'], ['lựu', 'pomegranate'], ['sâm tươi', 'fresh ginseng'], ['sâm', 'ginseng'], ['kiwi vàng', 'gold kiwi'], ['kiwi xanh', 'green kiwi'], ['kiwi', 'kiwi'], ['cherry', 'cherry']];
 const NUOC = [['hàn quốc', 'Korean'], ['hàn', 'Korean'], ['ba lan', 'Polish'], ['balan', 'Polish'], ['mỹ', 'US'], ['úc', 'Australian'], ['newzealand', 'NZ'], ['new zealand', 'NZ'], ['nzl', 'NZ'], ['nz', 'NZ'], ['nam phi', 'South African'], ['trung quốc', 'Chinese'], ['trung', 'Chinese'], ['chile', 'Chilean'], ['nhật', 'Japanese']];
-const TRON = { 'nho mix đỏ đen mỹ': 'US red & black grape mix', 'nho mix đen đỏ': 'black & red grape mix', 'nho mix xanh đen không hạt': 'seedless green & black grape mix', 'nho mix xanh + đen': 'green & black grape mix', 'nho mix mẫu đơn + đen': 'Shine Muscat & black grape mix', 'combo nho mix 3 màu': '3-colour grape mix', 'combo mẫu đơn hàn mix nho đen mỹ': 'Korean Shine Muscat & US black grape mix', 'nho mẫu đơn hàn mix nho đen mỹ': 'Korean Shine Muscat & US black grape mix', 'nho mẫu đơn hàn mix nho đỏ trung': 'Korean Shine Muscat & Chinese red grape mix' };
+const TRON = { 'táo gala đỏ': 'red Gala apple', 'nho hàn quốc mix 2 màu': 'Korean 2-colour grape mix', 'nho mix đỏ đen mỹ': 'US red & black grape mix', 'nho mix đen đỏ': 'black & red grape mix', 'nho mix xanh đen không hạt': 'seedless green & black grape mix', 'nho mix xanh + đen': 'green & black grape mix', 'nho mix mẫu đơn + đen': 'Shine Muscat & black grape mix', 'combo nho mix 3 màu': '3-colour grape mix', 'combo mẫu đơn hàn mix nho đen mỹ': 'Korean Shine Muscat & US black grape mix', 'nho mẫu đơn hàn mix nho đen mỹ': 'Korean Shine Muscat & US black grape mix', 'nho mẫu đơn hàn mix nho đỏ trung': 'Korean Shine Muscat & Chinese red grape mix' };
 const GOI = { 'hộp': 'box', 'túi': 'bag', 'thùng': 'carton', 'vỉ': 'tray', 'gói': 'pack', 'ống': 'tube' };
 const hoa = s => s.replace(/^\P{L}*\p{L}/u, c => c.toUpperCase());
 /* Phần quy cách ở cuối tên: 330g, hộp 6 trái, thùng 2kg… */
@@ -1014,7 +1038,7 @@ const CACH = [
   [/ (hộp|túi|vỉ|ống) (\d+) trái$/, m => `${m[2]}-pc ${GOI[m[1]]}`],
   [/ (\d+) trái$/, m => m[1] + (m[1] === '1' ? ' pc' : ' pcs')],
   [/ (\d+(?:[.,]\d+)?) ?(kg|gr?)$/, m => `${m[1].replace(',', '.')}${m[2][0] === 'k' ? 'kg' : 'g'}`],
-  [/, (\d+) chùm$/, m => m[1] + (m[1] === '1' ? ' bunch' : ' bunches')], [/ size (\S+)$/, m => 'size ' + m[1].toUpperCase()], [/ (s\d+(?:-\d+)?)$/, m => m[1].toUpperCase()],
+  [/, (\d+) chùm$/, m => m[1] + (m[1] === '1' ? ' bunch' : ' bunches')], [/ size (\S+)$/, m => 'size ' + m[1].toUpperCase()], [/ (s\d+(?:[-\/]\d+)?)$/, m => m[1].toUpperCase()],
   [/ theo kg$| kg$/, () => 'by the kg'], [/ (hộp|túi|thùng|vỉ|gói)$/, m => GOI[m[1]]],
 ];
 const GIONG = new Set('envy gala fuji ambrosia rockit queen crisp cripps cripred red pink lady juliet jazz kanzi dazzle'.split(' '));
@@ -1022,7 +1046,8 @@ function hang(ten, chat = false, vietHoa = new Set(ten.split(/\s+/).filter(w => 
   let s = ten.toLowerCase().replace(/\s+/g, ' ').trim(), duoi = [], tem = false, m;
   if (s.length > 70) return null;
   if (s.startsWith('tem ')) { tem = true; s = s.slice(4); }
-  s = s.replace(/ (\d+(?:[.,]\d+)?) ?(gr?|kg) nzl$/, ' nzl $1$2');
+  if ((m = /^set quà( \d+)?(?: \((\d+) trái (.+)\))?$/.exec(s))) { const x = m[3] && hang(m[3], chat, vietHoa); return m[3] && !x ? null : 'Gift set' + (m[1] || '') + (x ? ` (${m[2]}-pc ${x})` : ''); }
+  s = s.replace(/ (\d+(?:[.,]\d+)?) ?(gr?|kg) nzl$/, ' nzl $1$2').replace(/ (s\d+) nzl$/, ' nzl $1');
   for (let i = 0; i < 4; i++) { const c = CACH.find(([re]) => re.test(s)); if (!c) break; m = c[0].exec(s); duoi.unshift(c[1](m)); s = s.slice(0, m.index); }
   let goc = TRON[s];
   if (!goc && s.includes(' mix ')) { const [a, b] = s.split(' mix ').map(x => hang(x.replace(/^combo /, ''), chat, vietHoa)); if (a && b) goc = a + ' & ' + b + ' mix'; }
