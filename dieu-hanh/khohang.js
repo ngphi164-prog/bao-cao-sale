@@ -185,11 +185,11 @@ function soat(d, kho, truoc, tu) {
   }
   return ra;
 }
-const XEP = (a, b) => CHINH.indexOf(a.nhom) - CHINH.indexOf(b.nhom) || a.ten.localeCompare(b.ten, 'vi', { numeric: true });
-/* Gộp một ngày thành nhóm: hàng chính theo thứ tự cố định, rồi hàng khác. */
+/* Gộp một ngày thành nhóm: sáu nhóm hàng chính rồi hàng khác. Trong mỗi phần, tồn nhiều đứng trước; bằng nhau thì bán nhiều đứng trước. */
+const XEP = (a, b) => b.tong - a.tong || b.ban - a.ban || (a.ten || '').localeCompare(b.ten || '', 'vi', { numeric: true });
 function nhomKho(kq) {
   const cong = ds => { const t = { ban: 0, kgBan: 0, tong: 0, kgTon: 0, moi: 0, ton: khong(), kgKho: khong() }; for (const x of ds) { for (const k of ['ban', 'kgBan', 'tong', 'kgTon', 'moi']) t[k] += x[k]; for (const k of KHO) { t.ton[k] += x.ton[k]; t.kgKho[k] += x.kgKho[k]; } } return t; };
-  const co = x => x.tong || x.ban, chinh = CHINH.map(nhom => { const ds = kq.ds.filter(x => x.nhom === nhom && co(x)).sort(XEP); return { nhom, ds, ...cong(ds) }; }).filter(x => x.ds.length), khac = kq.ds.filter(x => !CHINH.includes(x.nhom) && co(x)).sort((a, b) => a.nhom.localeCompare(b.nhom, 'vi') || a.ten.localeCompare(b.ten, 'vi', { numeric: true }));
+  const co = x => x.tong || x.ban, chinh = CHINH.map(nhom => { const ds = kq.ds.filter(x => x.nhom === nhom && co(x)).sort(XEP); return { nhom, ds, ...cong(ds) }; }).filter(x => x.ds.length).sort(XEP), khac = kq.ds.filter(x => !CHINH.includes(x.nhom) && co(x)).sort(XEP);
   return { chinh, tong: cong(chinh.flatMap(x => x.ds)), khac, tongKhac: cong(khac) };
 }
 /* Bán lô tới hạn trước, theo sức bán kg mỗi ngày của nhóm: tới hạn thì còn dư bao nhiêu. con = số ngày bán được, tính cả hôm nay và ngày hạn. */
