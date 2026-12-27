@@ -1,7 +1,7 @@
 /* Hộp thoại, nạp file, soạn tin và mọi thao tác bấm của app Điều hành bán hàng. */
 {
 'use strict';
-const { soTuan, tenKy, nutChon, abc, nhomSp, donVi, sanPham, kenhSp, tongSp, ganSp, coSo, cuaHangNgay, KHO_CHUNG, tenCh, noiNhan, NGAY_GAN, VUNG, CA_HAI, GHI_VUNG, dauVung, khuVuc, tachDs, congNgay, xepHang, saleCua, tenGoi, tenKenh, nhanKenh, soKenh, le, khungTuan, bangNgay, ghiNgay, hangNgay, dongHang, T, KH, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, heSo, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
+const { layCho, sauCho, noiLui, soTuan, tenKy, nutChon, abc, nhomSp, donVi, sanPham, kenhSp, tongSp, ganSp, coSo, cuaHangNgay, KHO_CHUNG, tenCh, noiNhan, NGAY_GAN, VUNG, CA_HAI, GHI_VUNG, dauVung, khuVuc, tachDs, congNgay, xepHang, saleCua, tenGoi, tenKenh, nhanKenh, soKenh, le, khungTuan, bangNgay, ghiNgay, hangNgay, dongHang, T, KH, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, heSo, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
 const hopEl = $('#hop');
 const SALE = () => [...new Set(C().he.map(h => h.sale))].filter(Boolean), KENH = () => C().he.map(h => h.ten);
 const HANG = () => { const m = new Map(); for (const d of tatCa().slice(0, 45)) for (const h of d.H) m.set(T.gonTen(h).toLowerCase(), T.gonTen(h)); for (const [ten] of cfg('quydoi')?.ds || []) if (!m.has(ten.toLowerCase())) m.set(ten.toLowerCase(), ten); return [...m.values()].sort((a, b) => a.localeCompare(b, 'vi')); };
@@ -462,6 +462,22 @@ async function taiFile(filename, data, xong, hong) {
 }
 
 /* ---------- Bấm gì làm nấy ---------- */
+/* Sang chỗ khác trong hai trang chi tiết. Vào sâu hơn, hoặc từ trang khác sang, thì nhớ chỗ đang đứng để mũi tên đưa về. Đổi ngang trong danh sách chọn thì mũi tên vẫn về bảng chung cũ. */
+const khoaDong = r => (r.dataset.ct || r.dataset.lam) + '|' + r.dataset.k, dongGiong = k => $$('#trang tr').filter(r => khoaDong(r) === k);
+function denCho(tab, s, e) {
+  const tu = S.tab, sau = sauCho(tu), khac = tu !== tab, cu = S.lui[tab] || [], ct = S.hop?.ten === 'ct', r = e.closest('#trang tr');
+  const cho = { tab: tu, s: layCho(tu), y: scrollY, neo: r && { k: khoaDong(r), i: dongGiong(khoaDong(r)).indexOf(r), t: r.getBoundingClientRect().top }, hop: ct ? { ...JSON.parse(JSON.stringify(S.hop)), y: $('.hthan', hopEl).scrollTop } : null, khac: khac ? { s: layCho(tab), lui: cu.filter(x => x.tab === tab) } : null };
+  Object.assign(S, s); const den = sauCho(tab);
+  S.lui[tab] = !den ? [] : khac ? [cho] : [...cu.filter(x => x.tab !== tab || sauCho(tab, x.s) < den), ...(sau < den ? [cho] : [])];
+  dongHop(); if (khac) { location.hash = '#' + tab; return; } ve(); scrollTo(0, 0);
+}
+function quayVe() {
+  const x = noiLui(), phim = document.activeElement?.matches?.(':focus-visible'); if (!x) return; S.lui[S.tab] = x.khac ? x.khac.lui : (S.lui[S.tab] || []).slice(0, -1); Object.assign(S, x.khac?.s, x.s);
+  if (S.tab !== x.tab) { S.tab = x.tab; location.hash = '#' + x.tab; } ve();
+  const r = x.neo && dongGiong(x.neo.k)[x.neo.i]; if (r) scrollBy(0, r.getBoundingClientRect().top - x.neo.t); else scrollTo(0, x.y);
+  if (phim) r?.focus({ preventScroll: true });
+  if (x.hop) { moHop(x.hop.ten, x.hop.args, x.hop.ve); $('.hthan', hopEl).scrollTop = x.hop.y; }
+}
 const xemNgay = n => { S.ngay = n; S.mo = Object.fromEntries(Object.entries(S.mo).filter(([k]) => !k.startsWith('mh'))); ve(); };
 const LAM = {
   nap: () => $('#chonfile').click(),
@@ -472,12 +488,13 @@ const LAM = {
   lui: e => xemNgay(cuoiKy(e.dataset.v, T.luiNgay(dauKy(e.dataset.v, ngayXem()), -1))), toi: e => { const x = T.luiNgay(hetKy(e.dataset.v, ngayXem()), 1); if (x <= homNay()) xemNgay(cuoiKy(e.dataset.v, x)); },
   lich: () => moHop('lich', { t: ngayXem().slice(0, 7) }), ctdoi: e => { S.hop.args.n = e.dataset.n; veHop(); }, ctdu: () => { S.hop.args.du = 1; veHop(); }, lichdoi: e => { S.hop.args.t = e.dataset.n; veHop(); },
   chonky: e => { const { v, n } = e.dataset; if (S.tab === 'ban-hang') S.ky = v; dongHop(); xemNgay(v === 'ngay' ? n : cuoiKy(v, n)); }, ngay: e => xemNgay(e.dataset.n),
-  xemkenh: e => { S.kenh = e.dataset.k; S.cua = ''; ve(); scrollTo(0, 0); },
-  chonk: e => { const { k = '', c = '', s = '' } = e.dataset; Object.assign(S, { kenh: k, cua: c, ban: s }); dongHop(); if (S.tab !== 'kenh') { location.hash = '#kenh'; return; } ve(); scrollTo(0, 0); },
+  xemkenh: e => denCho('kenh', { kenh: e.dataset.k, cua: '' }, e),
+  chonk: e => { const { k = '', c = '', s = '' } = e.dataset; denCho('kenh', { kenh: k, cua: c, ban: s }, e); },
+  quayve: quayVe,
   chonkenh: () => { moHop('chonkenh', { mo: S.kenh }); if (S.kenh) $$('#dskenh [data-kenh]').find(x => x.dataset.kenh === S.kenh)?.scrollIntoView({ block: 'start' }); },
   xoch: e => { const a = S.hop.args, k = e.dataset.k; a.mo = a.mo === k ? '' : k; $('#dskenh').innerHTML = dsKenh(a); $$('#dskenh [data-lam=xoch]').find(x => x.dataset.k === k)?.focus({ preventScroll: true }); },
-  xemsp: e => { S.sp = e.dataset.k; ve(); scrollTo(0, 0); },
-  laysp: e => { const { k = '', s = '' } = e.dataset; Object.assign(S, { sp: k, nhom: s }); dongHop(); ve(); scrollTo(0, 0); },
+  xemsp: e => denCho('san-pham', { sp: e.dataset.k }, e),
+  laysp: e => { const { k = '', s = '' } = e.dataset; denCho('san-pham', { sp: k, nhom: s }, e); },
   chonsp: () => moHop('chonsp', { mo: S.sp }),
   xosp: e => { const a = S.hop.args, k = e.dataset.k; a.mo = a.mo === k ? '' : k; $('#dssp').innerHTML = dsSanPham(a); $$('#dssp [data-lam=xosp]').find(x => x.dataset.k === k)?.focus({ preventScroll: true }); },
   spkenh: e => { const { h, m, u, v } = e.dataset; moHop('ct', { l: 'ch', h, m, u, v: +v }, { ten: 'chonsp', args: { ...S.hop.args, mo: m } }); },
@@ -518,7 +535,7 @@ document.addEventListener('visibilitychange', sangNgay); setInterval(sangNgay, 6
 
 /* ---------- Khởi động, giữ nguyên chỗ đang xem khi app cập nhật bản mới ---------- */
 const truong = () => S.hop ? Object.fromEntries($$('#bieu [name], #o-cho').map(x => [x.id, x.value])) : null;
-window.claude?.hot?.snapshot?.(() => ({ s: { ngay: S.ngay, ky: S.ky, xep: S.xep, kieu: S.kieu, tuan: S.tuan, tdo: S.tdo, kho: S.kho, kdo: S.kdo, hdv: S.hdv, kenh: S.kenh, cua: S.cua, ban: S.ban, sp: S.sp, nhom: S.nhom, tim: S.tim, mo: S.mo }, ngu: NGU.ma, hop: S.hop && S.hop.ten !== 'nap' ? S.hop : null, truong: truong() }));
+window.claude?.hot?.snapshot?.(() => ({ s: { ngay: S.ngay, ky: S.ky, xep: S.xep, kieu: S.kieu, tuan: S.tuan, tdo: S.tdo, kho: S.kho, kdo: S.kdo, hdv: S.hdv, kenh: S.kenh, cua: S.cua, ban: S.ban, sp: S.sp, nhom: S.nhom, lui: S.lui, tim: S.tim, mo: S.mo }, ngu: NGU.ma, hop: S.hop && S.hop.ten !== 'nap' ? S.hop : null, truong: truong() }));
 function batDau(d) {
   Object.assign(S, d?.s || {}); if (d?.ngu) NGU.doi(d.ngu); S.tab = location.hash.slice(1) || 'hom-nay'; doiTrang();
   moKho().then(() => { if (d?.hop && HOP[d.hop.ten]) { const cho = setInterval(() => { if (!D.cfg.size && K.loai === 'db') return; clearInterval(cho); try { S.hop = d.hop; veHop(); for (const id in d.truong || {}) { const e = document.getElementById(id); if (e) { e.value = d.truong[id]; if (id === 'o-van') NGU.giu(e); } } } catch { dongHop(); } }, 150); setTimeout(() => clearInterval(cho), 8000); } });

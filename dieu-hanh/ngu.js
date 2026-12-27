@@ -658,6 +658,7 @@ File này trùng với dữ liệu đang dùng, không có gì phải đổi. =>
 {}:{} ngày {} => {}:{} on {}
 Không có mã nào khớp. => No matching items.
 Quay lại => Back
+Quay lại {} => Back to {}
 Đóng => Close
 Ô “{}” cần là số, ví dụ 1.200 hoặc 12,5. => “{=}” must be a number, for example 1,200 or 12.5.
 Chưa có sổ ngày {}. => No ledger for {}.
