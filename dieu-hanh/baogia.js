@@ -126,9 +126,21 @@ function yKien(b, doi) {
 
 /* ---------- 5. Trang Báo giá ---------- */
 const tenW = t => soTuan(t), khoang = t => ngan(t) + '–' + ngan(T.luiNgay(t, 6));
+/* Bảng giá theo sản phẩm: mỗi mặt hàng một nhóm, bên trong là từng kênh đang bán giá nào, lãi bao nhiêu. Cùng tên nhưng khác đơn vị tính thì tách nhóm vì giá không so được với nhau. */
+const duoiMuc = y => y.lai != null && (y.lai < 0 || y.laiT != null && thieu(y.laiT));
+function bangSp() {
+  const b = giaKenh(tuanXem()), k1 = tenW(b.tu), k2 = tenW(b.sau), q = khongDau(S.timbg.trim()), m = {};
+  for (const x of b.ds) (m[x.mat + '|' + x.u] ||= []).push(x);
+  const ds = Object.entries(m).map(([k, l]) => ({ k, l: l.sort((x, y) => y.sl - x.sl), ds: l.reduce((s, x) => s + x.ds, 0) })).filter(({ l: [x] }) => !q || q.split(/\s+/).every(t => khongDau(x.mat + ' ' + x.nhom + NGU.tim(x.mat) + NGU.tim(x.nhom)).includes(t))).sort((x, y) => y.ds - x.ds);
+  const o = (v, y, moi) => `<td class="${moi ? 'moi ' : ''}${duoiMuc(y) ? 'do' : ''}">${v == null ? '–' : so_(v)}</td>`;
+  const hang = x => `<tr class="${duoiMuc(x.nay) ? 'thap' : ''}" data-lam="hop" data-hop="giade" data-id="${esc(x.id)}" tabindex="0"><td class="name">${esc(x.ht)}<span class="mo"><span>${sl(x.sl)} ${dvn(x.u)}</span>, <span>CK ${pt(x.ck, 1)}</span></span></td><td>${f0.format(x.gia)}${x.kieu === 'bq' ? '<span class="mo">bình quân</span>' : ''}</td>${o(x.nay.lai, x.nay)}${o(x.nay.laiT, x.nay)}<td class="moi"><b>${x.von == null ? '–' : f0.format(x.de)}</b>${Math.abs(x.doi) > .0005 ? `<span class="mo ${x.doi > .1 ? 'manh' : ''}">${dauPt(x.doi)}</span>` : ''}</td></tr>`;
+  if (!ds.length) return '<p class="mo">Không có mặt hàng nào khớp.</p>';
+  return ds.map(({ k, l }) => { const x = l[0], g = l.map(y => y.gia), a = Math.min(...g), c = Math.max(...g), n = l.filter(y => duoiMuc(y.nay)).length, id = 'bgs|' + (q ? 'tim|' + q + '|' : '') + k, mo = S.mo[id] ?? (q && ds.length <= 3);
+    return `<details class="gapl bgk" data-mo="${esc(id)}" ${mo ? 'open' : ''}><summary>${ic('phai')}<span class="t"><b>${esc(x.mat)}</b><span class="mo nho">${x.von == null ? 'chưa có giá vốn' : `<span>Giá vốn ${so_(x.von)}</span> <span>một ${dvn(x.u)}</span>`}</span></span><span class="mo nho dem"><span>${a === c ? f0.format(a) : `<span>${f0.format(a)}</span> – <span>${f0.format(c)}</span>`}</span><span class="${n ? 'can' : 'dk'}">${n ? `${n}/${l.length} kênh dưới mức` : `${l.length} kênh`}</span></span></summary><div class="scroll"><table class="bgia sau"><thead><tr><th class="name">Kênh</th><th>Giá <span>${k1}</span></th><th>Lãi một <span>${dvn(x.u)}</span></th><th>${x.u === 'Thùng' ? 'Lãi quy ra thùng' : 'Lãi một thùng'}</th><th class="moi">Giá <span>${k2}</span></th></tr></thead><tbody>${l.map(hang).join('')}</tbody></table></div></details>`; }).join('');
+}
 function trangGia() {
   const tu = tuanXem(), b = giaKenh(tu), k1 = tenW(tu), k2 = tenW(b.sau), h = b.ds.some(x => x.ht === S.bgk) ? S.bgk : '', loc = b.ds.filter(x => !h || x.ht === h), co = loc.filter(x => x.nay.laiT != null), muc = NG().laiThung, thap = co.filter(x => thieu(x.nay.laiT)), lo = loc.filter(x => x.nay.lai < 0);
-  const lai = (f) => loc.reduce((s, x) => s + (x.nay.lai == null ? 0 : f(x) * x.sl), 0), l0 = lai(x => x.nay.lai), l1 = lai(x => x.moi.lai), kenh = [...new Set(b.ds.map(x => x.ht))].map(t => ({ t, d: b.ds.filter(x => x.ht === t).reduce((s, x) => s + x.ds, 0) })).sort((x, y) => y.d - x.d), doi = lanDoi(tu), dd = doi.filter(x => !h || x.ht === h), yk = yKien(b, doi), dauP = ngayGia();
+  const lai = (f) => loc.reduce((s, x) => s + (x.nay.lai == null ? 0 : f(x) * x.sl), 0), l0 = lai(x => x.nay.lai), l1 = lai(x => x.moi.lai), kenh = [...new Set(b.ds.map(x => x.ht))].map(t => ({ t, d: b.ds.filter(x => x.ht === t).reduce((s, x) => s + x.ds, 0) })).sort((x, y) => y.d - x.d), doi = lanDoi(tu), dd = doi.filter(x => !h || x.ht === h), yk = yKien(b, doi), dauP = ngayGia(), theoSp = S.bgx === 'sp' && !h;
   const lai_ = (y, moi) => `<td class="${moi ? 'moi ' : ''}${y.lai < 0 || y.laiT != null && thieu(y.laiT) ? 'do' : ''}">${y.lai == null ? '–' : `${so_(y.lai)}<span class="mo">${y.laiT == null ? 'chưa rõ thùng' : so_(y.laiT)}</span>`}</td>`;
   const hang = x => `<tr data-lam="hop" data-hop="giade" data-id="${esc(x.id)}" tabindex="0"><td class="name">${esc(x.mat)}<span class="mo"><span>${sl(x.sl)} ${dvn(x.u)}</span>${x.tang ? ` <span>tặng ${sl(x.tang)}</span>` : ''}</span></td><td>${x.von == null ? '<span class="mo">chưa có</span>' : so_(x.von)}</td><td>${f0.format(x.gia)}${x.kieu === 'bq' ? '<span class="mo">bình quân</span>' : ''}</td>${lai_(x.nay)}<td class="moi"><b>${x.von == null ? '–' : f0.format(x.de)}</b>${Math.abs(x.doi) > .0005 ? `<span class="mo ${x.doi > .1 ? 'manh' : ''}">${dauPt(x.doi)}</span>` : ''}${x.chot != null ? '<span class="mo">đã chốt</span>' : ''}</td>${lai_(x.moi, 1)}</tr>`;
   const bang = ds => `<div class="scroll"><table class="bgia sau"><thead><tr><th class="name">Mặt hàng</th><th>Giá vốn</th><th>Giá <span>${k1}</span></th><th>Lãi <span>${k1}</span></th><th class="moi">Giá <span>${k2}</span></th><th class="moi">Lãi <span>${k2}</span></th></tr></thead><tbody>${ds.map(hang).join('')}</tbody></table></div>`;
@@ -139,9 +151,10 @@ function trangGia() {
   <p>${b.ds.length ? `<span>Giá đang bán ${k1} (${khoang(tu)}).</span> <span>Giá đề xuất cho ${k2} (${khoang(b.sau)}).</span>` : 'Nạp sổ Misa để xem số.'}</p>
   ${b.ds.length ? `<dl class="bon"><div><dt>Đang lỗ</dt><dd>${lo.length} mã</dd></div><div><dt>Lãi dưới mức</dt><dd>${thap.length - lo.filter(x => x.can).length} mã</dd></div><div><dt>Lãi net <span>${k1}</span></dt><dd>${tien(l0)}<small>${loc.length - chuaV.length}/${loc.length} mã có giá vốn</small></dd></div><div><dt>Lãi net theo giá mới</dt><dd>${tien(l1)}<small>nếu số lượng giữ nguyên</small></dd></div></dl>
   <div class="hanh"><button class="nut" data-lam="xuatgia">${ic('tai')}Xuất Excel nội bộ</button>${h ? `<button class="nut phu" data-lam="xuatgui">${ic('tai')}Bảng gửi kênh</button>` : ''}</div>` : ''}</div></section>${khongKho()}
-  ${!b.ds.length ? '' : `<div class="rong"><section class="cach"><div class="dautm"><h2>Bảng giá ${h ? esc(h) : 'các kênh'}</h2></div>
-  <p class="mo nho duoi_">Cột lãi đã trừ chiết khấu và giá vốn: số trên là lãi một đơn vị tính, số nhỏ bên dưới là lãi một thùng. Chữ đỏ là chưa đủ ${f0.format(muc)} đ mỗi thùng. Bấm vào một dòng để xem cách tính hoặc tự chốt giá.</p>
-  ${h ? bang(loc) : nhom}
+  ${!b.ds.length ? '' : `<div class="rong"><section class="cach"><div class="dautm"><h2>Bảng giá ${h ? esc(h) : theoSp ? 'theo sản phẩm' : 'các kênh'}</h2><div class="chon" role="group" aria-label="Xem theo">${[['', 'Theo kênh'], ['sp', 'Theo sản phẩm']].map(([k, t]) => `<button data-lam="bgx" data-v="${k}" aria-pressed="${(k === 'sp') === theoSp}">${t}</button>`).join('')}</div></div>
+  ${theoSp ? `<label class="o"><span class="mo nho">Tìm sản phẩm</span><input id="timbg" type="search" value="${esc(S.timbg)}" autocomplete="off" placeholder="Ví dụ: nho 450g, dâu, hồng"></label>
+  <p class="mo nho duoi_ tren_">Bấm vào một sản phẩm để xem từng kênh. Lãi đã trừ chiết khấu và giá vốn. Dòng tô đỏ là đang lỗ hoặc chưa đủ ${f0.format(muc)} đ mỗi thùng.</p><div id="dsbg">${bangSp()}</div>` : `<p class="mo nho duoi_">Cột lãi đã trừ chiết khấu và giá vốn: số trên là lãi một đơn vị tính, số nhỏ bên dưới là lãi một thùng. Chữ đỏ là chưa đủ ${f0.format(muc)} đ mỗi thùng. Bấm vào một dòng để xem cách tính hoặc tự chốt giá.</p>
+  ${h ? bang(loc) : nhom}`}
   <p class="mo nho tren_"><span>Xếp theo doanh số tuần, lớn trước.</span> <span>Giá chưa gồm thuế.</span> <span>Không gồm ký gửi.</span>${chuaV.length ? ` <span>${chuaV.length} mã chưa có giá vốn nên chưa đề xuất được.</span>` : ''}${chuaD.length ? ` <span>${chuaD.length} mã chưa biết số gói mỗi thùng.</span>` : ''}${b.bo.length && (!h || h === C().macDinh) ? ` <span>Bỏ qua ${b.bo.length} dòng khách sỉ bán giá tượng trưng.</span>` : ''}</p>${chuaV.length + chuaD.length ? `<a class="them" href="#gia-von">Bổ sung giá vốn${ic('phai')}</a>` : ''}</section>
   <section class="cach"><div class="dautm"><h2>Đổi giá thì số lượng ra sao</h2></div>${bangDoi(dd, h)}</section>
   <section class="cach"><div class="dautm"><h2>Ý kiến cho ${k2}</h2></div><ul class="ds yk">${yk.map(([t, c]) => `<li class="cb"><h3>${t}</h3><p>${c}</p></li>`).join('')}</ul></section></div>`}`;
@@ -308,10 +321,11 @@ function xuatGui() {
   return { ten: tenFile(`Bảng giá ${h} ${k2}`), sheets: [{ ten: 'Bảng giá', dinh: [4, 0], rong: [6, 44, 10, 16, 16, 12], cao: { 3: 32 }, dong: [[V(`Bảng giá ${h}`, TIEU)], [V(`Áp dụng ${khoang(b.sau)}.${b.sau.slice(0, 4)}. Giá chưa gồm VAT.`, MO)], [null], ['STT', 'Mặt hàng', 'Đơn vị', 'Giá hiện tại', 'Giá áp dụng', 'Thay đổi'].map(x => V(x, DAU)), ...ds.map((x, i) => [i + 1, x.mat, x.u, V(x.gia, SO), V(x.de, { so: '#,##0', dam: 1 }), F(`E${5 + i}/D${5 + i}-1`, x.doi, PT)])] }] };
 }
 const LAM = {
+  bgx: e => { S.bgx = e.dataset.v; if (S.bgx) S.bgk = ''; DH.ve(); },
   xuatgia: () => DH.xuat(xuatGia), xuatgui: () => DH.xuat(xuatGui), xuatvon: () => DH.xuat(() => ({ ten: tenFile('Giá vốn ' + ngan(homNay())), sheets: [sheetVon()] })),
   gvdung: e => { const n = nhap(), t = e.dataset.id, s = n.sp[t], cu = cfg('gianhap'); ghi('cfg', 'gianhap', { ...n, sp: { ...n.sp, [t]: { ...s, dung: s.dung ? null : homNay() } } }); tin(s.dung ? 'Đã bỏ đánh dấu.' : 'Đã đánh dấu đúng: ' + tenSp(t) + '.', 'Hoàn tác', () => ghi('cfg', 'gianhap', cu)); }
 };
 /* Ngày đại diện của tuần trang Báo giá đang xem. */
 const ngayGia = () => T.dauTuan(ngayXem()) === tuanXem() ? ngayXem() : T.luiNgay(tuanXem(), 6);
-DH.BG = { ngayGia, trangGia, trangVon, HOP, LAM, giaKenh, lanDoi, tuanXem, vonHang, tinhMa, apGia, chuaVon, dsSp, dsMix, doanMa, xuatGia, xuatGui, sheetVon };
+DH.BG = { ngayGia, trangGia, bangSp, trangVon, HOP, LAM, giaKenh, lanDoi, tuanXem, vonHang, tinhMa, apGia, chuaVon, dsSp, dsMix, doanMa, xuatGia, xuatGui, sheetVon };
 }
