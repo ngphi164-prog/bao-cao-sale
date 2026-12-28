@@ -14,3 +14,4 @@ App riêng cho người quản lý kinh doanh: số bán mỗi ngày, top 3 mặ
 - `hop.js`: các hộp nhập liệu, danh sách chọn kênh, cửa hàng và sản phẩm, nạp file, soạn báo cáo, xuất Excel trang Chi tiết kênh và Chi tiết sản phẩm. Tên bạn sale và cửa hàng nằm trong cấu hình riêng
 - `ngu.js`: nút VI | EN. Dịch chữ ngay trước khi hiện ra màn hình; số liệu và dữ liệu đã lưu vẫn là tiếng Việt. Bản dịch của việc cần làm, lô hàng nằm trong kho dữ liệu, không nằm ở đây
 - `nap.js`: đọc file Excel từ dòng lệnh bằng cùng bộ tính số, xuất ra các mục cần ghi vào kho
+- `giavon.js`: so các bảng giá trên Drive với giá vốn đang dùng, xuất ra mục cần ghi vào kho; giá đổi quá 30% thì giữ lại chờ xác nhận
