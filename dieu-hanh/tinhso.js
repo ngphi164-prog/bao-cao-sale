@@ -289,13 +289,14 @@ function docSo(sheets) {
 
 /* Gộp sổ thành bản lưu theo ngày. Giá vốn và chiết khấu lấy theo lúc nạp, nên đổi giá sau này không làm đổi số ngày cũ.
    Mỗi dòng r = [hệ thống, hàng, đvt, 0đ?, sl, kg, doanh số, thực nhận, giá vốn|null, sl dương, kg dương]
+   gia = những dòng có hơn một giá bán trong ngày: { thứ tự dòng: { giá: [thứ tự tên nơi nhận] } }; dòng không có trong đó thì giá là doanh số chia sl.
    ch = nơi nhận hàng: T là tên gọn, V là vùng của từng tên (0 HCM, 1 miền Bắc, 2 miền Trung), mỗi dòng r = [thứ tự dòng ở trên, thứ tự tên, sl, kg nếu không chia đều theo sl]. Không gồm hàng 0đ và ký gửi. */
 const VUNG = ['HCM', 'Miền Bắc', 'Miền Trung'];
 function gopNgay(so_, C) {
   const theo = new Map();
   for (const x of so_.dong) { if (!theo.has(x.ngay)) theo.set(x.ngay, []); theo.get(x.ngay).push(x); }
   return [...theo.keys()].sort().map(ngay => {
-    const ds = theo.get(ngay), T = [], H = [], U = [], iT = {}, iH = {}, iU = {}, r = new Map(), don = {}, diem = {}, vung = {}, bac = {}, si = {}, am = [], ky = {}, nv = {}, TC = [], iC = {}, vt = new Map(), ch = new Map(), nho = new Map();
+    const ds = theo.get(ngay), T = [], H = [], U = [], iT = {}, iH = {}, iU = {}, r = new Map(), don = {}, diem = {}, vung = {}, bac = {}, si = {}, am = [], ky = {}, nv = {}, TC = [], iC = {}, vt = new Map(), ch = new Map(), nho = new Map(), gb = {};
     const ma = (o, a, k) => k in o ? o[k] : (a.push(k), o[k] = a.length - 1);
     for (const x of ds) {
       const h = heThong(x, C), kenh = C.kenh(h), v = vungCua(x, C), tang = x.gia === 0 ? 1 : 0;
@@ -308,6 +309,7 @@ function gopNgay(so_, C) {
       if (!tang && x.sl && kenh !== 'Ký gửi' && laHang(gonTen(x.hang))) {
         const q = [h, x.dc, x.dg, x.kh].join('|'); if (!nho.has(q)) nho.set(q, tenCuaHang(x, h, C));
         const c = ma(iC, TC, VUNG.indexOf(v) + nho.get(q)), j = k + '|' + c; let z = ch.get(j); if (!z) ch.set(j, z = [vt.get(k), c, 0, 0, o]); z[2] += x.sl; z[3] += x.kg;
+        if (x.sl > 0 && x.ds > 0) ((gb[vt.get(k)] ||= {})[Math.round(x.ds / x.sl)] ||= new Set()).add(c);
       }
       (don[h] ||= new Set()).add(x.so); if (x.dc) (diem[h] ||= new Set()).add(x.dc);
       vung[v] = (vung[v] || 0) + x.ds; if (v === 'Miền Bắc') bac[h] = (bac[h] || 0) + x.ds;
@@ -328,6 +330,7 @@ function gopNgay(so_, C) {
       ngay, dong: ds.length, tong: Math.round(ds.reduce((a, x) => a + x.ds, 0)), T, H, U,
       r: [...r.values()].map(o => [o[0], o[1], o[2], o[3], tron(o[4], 3), tron(o[5], 3), Math.round(o[6]), Math.round(o[7]), o[8] == null ? null : Math.round(o[8]), tron(o[9], 3), tron(o[10], 3)]),
       ch: { T: TC.map(x => x.slice(1)), V: TC.map(x => x[0]).join(''), r: [...ch.values()].map(([i, c, sl, kg, o]) => o[4] && Math.abs(o[5] * sl / o[4] - kg) < .0005 ? [i, c, tron(sl, 3)] : [i, c, tron(sl, 3), tron(kg, 3)]) },
+      gia: Object.fromEntries(Object.entries(gb).filter(([, g]) => Object.keys(g).length > 1).map(([i, g]) => [i, Object.fromEntries(Object.entries(g).map(([p, c]) => [p, [...c]]))])),
       don: dem(don), diem: dem(diem), vung: nguyen(vung), bac: nguyen(bac),
       si: Object.entries(si).map(([k, v]) => [k, Math.round(v[0]), v[1].size]).sort((a, b) => b[1] - a[1]).slice(0, 60),
       am: am.sort((a, b) => a[3] - b[3]).slice(0, 60), lech, ky: Object.entries(ky).map(([k, v]) => [...k.split('|'), Math.round(v)])
