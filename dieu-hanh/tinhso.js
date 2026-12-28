@@ -287,7 +287,7 @@ function docSo(sheets) {
   throw new Error(ly || 'Không thấy cột "Ngày hạch toán". Đây không phải Sổ chi tiết bán hàng của Misa.');
 }
 
-/* Gộp sổ thành bản lưu theo ngày. Chiết khấu lấy theo lúc nạp. Giá vốn cũng lưu theo lúc nạp, nhưng C.vonNgay có giá vốn của tuần đó thì gopKy dùng giá ấy.
+/* Gộp sổ thành bản lưu theo ngày. Chiết khấu lấy theo lúc nạp. Giá vốn cũng lưu theo lúc nạp, nhưng C.vonNgay có giá vốn của tuần đó thì gopKy dùng giá ấy; bu = chỉ điền cho dòng chưa có giá vốn.
    Mỗi dòng r = [hệ thống, hàng, đvt, 0đ?, sl, kg, doanh số, thực nhận, giá vốn|null, sl dương, kg dương]
    gia = những dòng có hơn một giá bán trong ngày: { thứ tự dòng: { giá: [thứ tự tên nơi nhận] } }; dòng không có trong đó thì giá là doanh số chia sl.
    ch = nơi nhận hàng: T là tên gọn, V là vùng của từng tên (0 HCM, 1 miền Bắc, 2 miền Trung), mỗi dòng r = [thứ tự dòng ở trên, thứ tự tên, sl, kg nếu không chia đều theo sl]. Không gồm hàng 0đ và ký gửi. */
@@ -343,8 +343,8 @@ function gopNgay(so_, C) {
 /* Đầu vào: các bản lưu ngày. Đầu ra: dòng gộp theo hệ thống + hàng + đvt + 0đ, đã quy thùng về hộp/gói/kg và tính kg. */
 function gopKy(ngays, C) {
   const m = new Map();
-  for (const d of ngays) { const qd = C.vonNgay?.(d.ngay); for (const r of d.r) {
-    const ht = d.T[r[0]], hang = d.H[r[1]], dvt = d.U[r[2]], g1 = qd ? qd.get(hang.toLowerCase() + '|' + dvt.toLowerCase()) : null, gv = qd ? g1 == null ? null : Math.round(r[4] * g1) : r[8], k = ht + '|' + hang + '|' + dvt + '|' + r[3];
+  for (const d of ngays) { const v = C.vonNgay?.(d.ngay), qd = v?.qd; for (const r of d.r) {
+    const ht = d.T[r[0]], hang = d.H[r[1]], dvt = d.U[r[2]], g1 = qd ? qd.get(hang.toLowerCase() + '|' + dvt.toLowerCase()) : null, gv = !qd || v.bu && r[8] != null ? r[8] : g1 == null ? null : Math.round(r[4] * g1), k = ht + '|' + hang + '|' + dvt + '|' + r[3];
     let o = m.get(k);
     if (!o) m.set(k, o = { ht, hang, dvt, tang: r[3] === 1, mat: gonTen(hang), nhom: nhomCua(gonTen(hang)), kenh: C.kenh(ht), sl: 0, kg: 0, ds: 0, net: 0, von: 0, netVon: 0, slVon: 0, coVon: false, slD: 0, kgD: 0 });
     o.sl += r[4]; o.kg += r[5]; o.ds += r[6]; o.net += r[7]; o.slD += r[9]; o.kgD += r[10];

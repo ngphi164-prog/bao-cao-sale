@@ -91,10 +91,18 @@ const S = { tab: 'hom-nay', ngay: null, ky: 'ngay', xep: 'ds', kieu: 'ds', tuan:
 const cfg = id => D.cfg.get(id) || null;
 /* ---------- Giá vốn theo tuần ----------
    Tuần đang chạy dùng giá vốn hiện tại (cfg/giavon, cfg/quydoi). Sang thứ Hai, app chép nguyên bộ giá đó vào chot/<thứ Hai của tuần vừa rồi>, từ đó tuần ấy cố định.
-   Tuần không có bản chốt riêng thì dùng bản chốt gần nhất sau nó; chưa có bản nào sau nó thì dùng giá hiện tại. */
+   Tuần không có bản chốt riêng thì dùng bản chốt gần nhất sau nó; chưa có bản nào sau nó thì dùng giá hiện tại.
+   Chốt chỉ giữ yên những giá đã có. Mã lúc chốt còn trống mà nhập giá sau thì tuần đã chốt lấy giá bổ sung đó, theo bản chốt gần nhất có mã ấy. */
 const tuanNay = () => T.dauTuan(homNay()), dsChot = () => [...D.chot.keys()].sort();
 const banChot = t => t >= tuanNay() ? null : dsChot().find(x => x >= t) || null;
-const giaVonTuan = t => { const x = t && banChot(t), g = x ? D.chot.get(x) : cfg('giavon') || {}; return { id: x || '', gia: g.gia || {}, thung: g.thung || {}, dong: g.dong || {}, ds: (x ? g.ds : cfg('quydoi')?.ds) || [] }; };
+const giaVonTuan = t => tinh('gvt' + (t && banChot(t) || ''), () => {
+  const x = t && banChot(t), nay = { ...(cfg('giavon') || {}), ds: cfg('quydoi')?.ds }, ra = { id: x || '', gia: {}, thung: {}, dong: {}, ds: [] }, co = new Set();
+  for (const g of [...(x ? dsChot().filter(y => y >= x && y < tuanNay()).map(y => D.chot.get(y)) : []), nay]) {
+    for (const k of ['gia', 'thung', 'dong']) for (const m in g[k] || {}) if (ra[k][m] == null) ra[k][m] = g[k][m];
+    const moi = (g.ds || []).filter(y => !co.has((y[0] + '|' + y[1]).toLowerCase())); for (const y of moi) co.add((y[0] + '|' + y[1]).toLowerCase()); ra.ds.push(...moi);
+  }
+  return ra;
+});
 const banGia = (tu, tay) => { const g = cfg('giavon'); return g?.gia && Object.keys(g.gia).length ? { tu, gia: g.gia, thung: g.thung || {}, dong: g.dong || {}, ds: cfg('quydoi')?.ds || [], nguon: g.nguon || '', luc: new Date().toISOString(), ...(tay ? { tay: 1 } : {}) } : null; };
 let dangChot = '';
 function chotTuan() {
@@ -106,8 +114,8 @@ function chotTuan() {
 const C = () => tinh('C', () => {
   const h = cfg('hethong') || {}, g = cfg('giavon') || {}, t = cfg('tach') || {};
   const c = T.dungCfg({ he: h.ds || [], ma: (cfg('makhach') || {}).ds || [], quydoi: (cfg('quydoi') || {}).ds || [], gia: g.gia || {}, tach: t.tach || [], vung: t.vung || {}, macDinh: t.macDinh, ch: (cfg('cuahang') || {}).ds }), dau = dsChot()[0], qd = {};
-  /* Từ tuần chốt đầu tiên trở đi, lãi của mọi ngày tính theo giá vốn của tuần đó. Ngày cũ hơn giữ giá vốn đã lưu lúc nạp sổ. */
-  c.vonNgay = n => { const t = T.dauTuan(n); if (!dau || t < dau) return null; const x = banChot(t); if (!x) return c.qd; return qd[x] ||= T.dungCfg({ gia: D.chot.get(x).gia, quydoi: D.chot.get(x).ds }).qd; };
+  /* Từ tuần chốt đầu tiên trở đi, lãi của mọi ngày tính theo giá vốn của tuần đó. Ngày cũ hơn giữ giá vốn đã lưu lúc nạp sổ, chỉ điền thêm mã còn trống. */
+  c.vonNgay = n => { const t = T.dauTuan(n); const x = banChot(t); if (!x) return { qd: c.qd, bu: !dau || t < dau }; const g = giaVonTuan(t); return { qd: qd[x] ||= T.dungCfg({ gia: g.gia, quydoi: g.ds }).qd, bu: t < dau }; };
   return c;
 });
 const NG = () => ({ giam: 30, lai: 10, tang: 5e6, tonCu: 2, laiThung: 1e5, nhom: {}, ...(cfg('nguong') || {}) });

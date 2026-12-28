@@ -241,12 +241,12 @@ function xemMix(ds, ten) {
 /* Loại hết mùa (het = ngày người dùng báo): không nhắc bổ sung giá cho tới khi có giá nhập mới. */
 const hetMua = x => !!x.het && !x.thung, laHet = mat => { const n = nhap(), h = mat.toLowerCase(); return Object.keys(n.sp).some(t => hetMua(n.sp[t]) && h.startsWith(tenSp(t).toLowerCase())); };
 /* ---------- 6c. Chốt giá vốn theo tuần ---------- */
-/* Những mã khác giá giữa hai bộ giá vốn. */
-const khacGia = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(m => (a[m] == null) !== (b[m] == null) || a[m] != null && Math.abs(a[m] - b[m]) >= .5).sort((x, y) => x.localeCompare(y, 'vi'));
+/* Những mã có ở cả hai bộ giá vốn mà khác giá. Mã chỉ có ở một bên thì tuần đã chốt lấy giá bổ sung nên không tính là khác. */
+const khacGia = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(m => a[m] != null && b[m] != null && Math.abs(a[m] - b[m]) >= .5).sort((x, y) => x.localeCompare(y, 'vi'));
 const ngayMay = l => { const d = new Date(l); return d.getDate() + '.' + (d.getMonth() + 1); };
 function mucChot() {
   const nay = tuanNay(), g = cfg('giavon')?.gia || {}, l = dsChot().filter(t => t < nay).reverse(); if (!Object.keys(g).length) return '';
-  return `<section class="cach"><div class="dautm"><h2>Giá vốn theo tuần</h2></div><p class="mo nho duoi_">Mỗi tuần một bộ giá vốn. Cập nhật trong tuần nào thì chỉ tính cho tuần đó. Thứ Hai kế tiếp app tự chốt, từ đó giá của tuần cố định.</p>
+  return `<section class="cach"><div class="dautm"><h2>Giá vốn theo tuần</h2></div><p class="mo nho duoi_">Mỗi tuần một bộ giá vốn. Cập nhật trong tuần nào thì chỉ tính cho tuần đó. Thứ Hai kế tiếp app tự chốt, từ đó giá của tuần cố định. Mã lúc chốt còn trống thì nhập sau vẫn được tính.</p>
   <ul class="muc_"><li><div class="dongct"><span><b>${tenW(nay)}</b><span class="mo nho">${khoang(nay)}</span></span><span class="mo nho">Đang dùng, sẽ chốt thứ Hai <span>${ngan(T.luiNgay(nay, 7))}</span></span></div></li>${l.map(t => { const c = D.chot.get(t), k = khacGia(c.gia || {}, g).length; return `<li><button type="button" data-lam="hop" data-hop="chottuan" data-id="${t}"><span><b>${tenW(t)}</b><span class="mo nho">${khoang(t)}</span></span><span class="mo nho"><span>Đã chốt ${ngayMay(c.luc)}</span>, <span>${k ? `${k} mã khác giá hiện tại` : 'giống giá hiện tại'}</span></span>${ic('phai')}</button></li>`; }).join('')}</ul></section>`;
 }
 /* Một loại hàng trên trang Giá vốn. mo = mở sẵn, dùng khi tìm ra ít kết quả. */
@@ -296,8 +296,8 @@ function dongThung(x) {
 }
 const HOP = {
   chottuan: a => { const c = D.chot.get(a.id), g = cfg('giavon')?.gia || {}, t = tenW(a.id); if (!c) return { ten: 'Giá vốn theo tuần', than: '<p>Tuần này chưa chốt.</p>' };
-    const k = khacGia(c.gia || {}, g), s = v => v == null ? 'chưa có' : f0.format(Math.round(v)), cuoi = a.id === T.luiNgay(tuanNay(), -7), moi = JSON.stringify([c.gia, c.thung, c.dong, c.ds]) !== JSON.stringify((({ gia, thung, dong, ds }) => [gia, thung, dong, ds])(banGia(a.id) || {}));
-    return { ten: `Giá vốn ${t}`, than: `<p><span>Đã chốt lúc ${DH.gioPhut(c.luc)} ngày ${ngayMay(c.luc)}, ${Object.keys(c.gia || {}).length} mã.</span> ${c.nguon ? `<span>Nguồn: ${esc(c.nguon)}.</span>` : ''}</p>${k.length ? `<h3>${k.length} mã khác giá hiện tại</h3>${bang2(['Mã bán', `Giá ${t}`, 'Hiện tại'], k.map(m => [esc(T.tenMa(m)), `<b>${s(c.gia[m])}</b>`, s(g[m])]))}` : '<p>Mọi mã giống giá hiện tại.</p>'}${cuoi && moi ? `<p class="mo">Cập nhật file trễ sang thứ Hai mà giá đó là của ${t} thì bấm chốt lại. Lãi ${t} sẽ tính theo giá hiện tại.</p>` : ''}`,
+    const k = khacGia(c.gia || {}, g), s = v => v == null ? 'chưa có' : f0.format(Math.round(v)), cuoi = a.id === T.luiNgay(tuanNay(), -7), nay = banGia(a.id) || {}, moi = k.length > 0 || ['thung', 'dong'].some(q => Object.keys(c[q] || {}).some(m => nay[q]?.[m] != null && Math.abs(nay[q][m] - c[q][m]) > .001)) || (c.ds || []).some(x => { const y = nay.ds?.find(z => z[0] === x[0] && z[1] === x[1]); return y && y[2] !== x[2]; }), bu = Object.keys(g).filter(m => g[m] != null && c.gia?.[m] == null).length;
+    return { ten: `Giá vốn ${t}`, than: `<p><span>Đã chốt lúc ${DH.gioPhut(c.luc)} ngày ${ngayMay(c.luc)}, ${Object.keys(c.gia || {}).length} mã.</span> ${c.nguon ? `<span>Nguồn: ${esc(c.nguon)}.</span>` : ''}</p>${k.length ? `<h3>${k.length} mã khác giá hiện tại</h3>${bang2(['Mã bán', `Giá ${t}`, 'Hiện tại'], k.map(m => [esc(T.tenMa(m)), `<b>${s(c.gia[m])}</b>`, s(g[m])]))}` : '<p>Mọi mã giống giá hiện tại.</p>'}${bu ? `<p class="mo">${bu} mã lúc chốt chưa có giá, đã lấy theo giá nhập sau.</p>` : ''}${cuoi && moi ? `<p class="mo">Cập nhật file trễ sang thứ Hai mà giá đó là của ${t} thì bấm chốt lại. Lãi ${t} sẽ tính theo giá hiện tại.</p>` : ''}`,
       ...(cuoi && moi ? { nut: `Chốt lại ${t} theo giá hiện tại`, luu: () => { ghi('chot', a.id, banGia(a.id, 1)); tin(`Đã chốt lại giá vốn ${t}.`, 'Hoàn tác', () => ghi('chot', a.id, c)); } } : {}) }; },
   giade: a => { const x = timGia(a.id); if (!x) return { ten: 'Báo giá', than: '<p>Không còn dòng này trong tuần đang xem.</p>' };
     const tu = tuanXem(), k1 = tenW(tu), k2 = tenW(T.luiNgay(tu, 7)), o = v => v == null ? '–' : f0.format(Math.round(v)), dong = (t, f) => [t, o(f(x.nay)), `<b>${o(f(x.moi))}</b>`], ls = [];
