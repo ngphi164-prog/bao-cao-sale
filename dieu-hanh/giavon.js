@@ -6,6 +6,8 @@
    Bảng giá: một file là đủ vì giá vốn dùng chung. Đưa nhiều file thì loại hàng nào ghi khác nhau sẽ giữ giá cũ.
    Giá của một loại đổi quá 30% hoặc bị xoá trống cũng giữ giá cũ, chờ người dùng xác nhận.
    Đã được người dùng xác nhận thì thêm --nhan "TÊN LOẠI" cho từng loại.
+   Giá vốn chốt theo tuần: tuần vừa rồi chưa có mục chot/<thứ Hai> trong kho thì thêm --chot <quydoi.txt> (bản đọc cfg/quydoi),
+   lệnh ghi ra chot.json là bộ giá TRƯỚC khi cập nhật, để tuần đó đứng yên.
    Ra: giavon.json, gianhap.json (chỉ có khi cần ghi) và in tóm tắt. Lệnh này không tự ghi vào kho. */
 'use strict';
 const fs = require('fs'), path = require('path'), T = require('./tinhso.js');
@@ -49,10 +51,14 @@ function gop(cacBang, gv, cu, { nhan = [], ngay = null, sua = null } = {}) {
   const luc = new Date().toISOString(), gv1 = { ...gv, gia, thung, dong, nguon, luc }, n1 = { ...n, nguon, luc, ...(sua ? { sua } : {}) };
   return { gv: gv1, nhap: n1, doi, loaiDoi, giu, khac, ghi: gon(gv1) !== gon(gv) || gon(n1) !== gon(cu) || nguon !== gv.nguon || nguon !== cu.nguon || !!sua && sua !== cu.sua };
 }
-module.exports = { gop, tinhMa };
+/* Thứ Hai của tuần trước, theo ngày ở Việt Nam. */
+const tuanTruoc = (luc = Date.now()) => T.luiNgay(T.dauTuan(new Date(luc + 7 * 36e5).toISOString().slice(0, 10)), -7);
+const banChot = (tu, gv, ds) => ({ tu, gia: gv.gia, thung: gv.thung || {}, dong: gv.dong || {}, ds, nguon: gv.nguon || '', luc: new Date().toISOString() });
+module.exports = { gop, tinhMa, tuanTruoc, banChot };
 
 if (require.main === module) (async () => {
   const a = process.argv.slice(2), nhan = []; for (let i; (i = a.indexOf('--nhan')) >= 0;) nhan.push(a.splice(i, 2)[1]);
+  let fq = null; { const i = a.indexOf('--chot'); if (i >= 0) fq = a.splice(i, 2)[1]; }
   const [fg, fn, ra, sua, ...bang] = a; if (!bang.length || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(sua)) { console.error('Cách dùng: node giavon.js <giavon.txt> <gianhap.txt> <thư mục ra> <modifiedTime của Drive> <bảng giá.xlsx...> [--nhan "TÊN LOẠI"]'); process.exit(2); }
   const doc = f => JSON.parse(fs.readFileSync(f, 'utf8').split('\n').find(l => l.startsWith('{'))), G = doc(fg), N = doc(fn), so = v => v == null ? 'chưa có' : Math.round(v).toLocaleString('vi-VN');
   const cac = []; for (const f of bang) { const b = fs.readFileSync(f); cac.push(T.docGiaVon(await T.docXlsx(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))); }
@@ -62,6 +68,7 @@ if (require.main === module) (async () => {
   if (r.doi.length) console.log('Mã đổi giá vốn:'); for (const [t, c, m] of r.doi) console.log(`  ${t}: ${so(c)} → ${so(m)}`);
   if (r.giu.length) console.log('GIỮ GIÁ CŨ, cần hỏi người dùng:'); for (const [t, l] of r.giu) console.log(`  ${t}: ${l}`);
   if (r.khac.length) console.log('GIỮ GIÁ CŨ, cột Tổng giá vốn không khớp cách chia:'); for (const [t, c, m] of r.khac) console.log(`  ${t}: bảng ghi ${so(c)}, tính ra ${so(m)}`);
+  if (fq) { const tu = tuanTruoc(); fs.mkdirSync(ra, { recursive: true }); fs.writeFileSync(path.join(ra, 'chot.json'), JSON.stringify(banChot(tu, G.data, doc(fq).data.ds))); console.log(`CẦN CHỐT: chot/${tu} từ chot.json (mục mới, không ifVersion), ghi trước hoặc cùng lúc với giá mới.`); }
   if (r.ghi) { fs.mkdirSync(ra, { recursive: true }); fs.writeFileSync(path.join(ra, 'giavon.json'), JSON.stringify(r.gv)); fs.writeFileSync(path.join(ra, 'gianhap.json'), JSON.stringify(r.nhap)); console.log(`CẦN GHI: cfg/giavon (ifVersion ${G.version}), cfg/gianhap (ifVersion ${N.version}).`); }
   else console.log('App đã đúng, không cần ghi.');
 })().catch(e => { console.error('Lỗi: ' + e.message); process.exit(1); });

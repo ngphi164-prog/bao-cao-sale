@@ -26,12 +26,12 @@ const chenh = (x, cu) => x == null ? (cu === 0 ? '<span class="do_">kỳ trướ
 const chGon = x => Math.abs(x) < .005 ? '0%' : x >= 2 ? 'gấp ' + f0.format(x + 1) : (x >= 0 ? '+' : '−') + pt(Math.abs(x)); // dạng ngắn cho bảng
 
 /* ---------- Kho dữ liệu: kho chung của trang trên Claude, hoặc bộ nhớ của máy này khi không có ---------- */
-const BO = ['cfg', 'viec', 'lo', 'loi', 'ton', 'kho', 'nhip', 'tat', 'ngay'];
+const BO = ['cfg', 'viec', 'lo', 'loi', 'ton', 'kho', 'nhip', 'tat', 'chot', 'ngay'];
 const D = Object.fromEntries(BO.map(k => [k, new Map()])); // tên bộ -> (id -> dữ liệu)
 const K = { loai: null, db: null, da: new Set(), loi: '', cham: false, hang: {} };
 /* Kết quả tính được nhớ lại đến khi dữ liệu đổi hoặc sang ngày mới. */
 let nho = new Map(), nhoNgay = '';
-const doi = () => { nho = new Map(); KH.dungKho(D.cfg.get('kho')); NGU.nap(D.cfg.get('dich')?.ds, (D.cfg.get('hethong')?.ds || []).flatMap(h => [h.ten, h.sale]), [...D.viec.values(), ...D.lo.values(), ...D.loi.values()].flatMap(v => [v.ten, v.ghiChu, v.ai, v.ht, v.hang, v.noi, v.moTa])); xinVe(); };
+const doi = () => { nho = new Map(); KH.dungKho(D.cfg.get('kho')); NGU.nap(D.cfg.get('dich')?.ds, (D.cfg.get('hethong')?.ds || []).flatMap(h => [h.ten, h.sale]), [...D.viec.values(), ...D.lo.values(), ...D.loi.values()].flatMap(v => [v.ten, v.ghiChu, v.ai, v.ht, v.hang, v.noi, v.moTa])); chotTuan(); xinVe(); };
 const tinh = (k, f) => { const h = homNay(); if (h !== nhoNgay) { nho = new Map(); nhoNgay = h; } if (!nho.has(k)) nho.set(k, f()); return nho.get(k); };
 
 const MAY = 'dhbh/', NGAY_GAN = 45; // số ngày bán hàng luôn nạp sẵn, ngày cũ hơn thì xem mới nạp
@@ -56,10 +56,11 @@ async function moKho() {
   clearTimeout(cho); K.cham = false;
   if (!db) return moMay();
   K.loai = 'db'; K.db = db;
-  for (const b of BO) nghe(b, b === 'ngay' ? db.collection('ngay').orderBy('ngay', 'desc').limit(NGAY_GAN) : b === 'kho' ? db.collection('kho').orderBy('ngay', 'desc').limit(45) : b === 'nhip' ? db.collection('nhip').orderBy('ngay', 'desc').limit(14) : db.collection(b));
+  for (const b of BO) nghe(b, b === 'ngay' ? db.collection('ngay').orderBy('ngay', 'desc').limit(NGAY_GAN) : b === 'kho' ? db.collection('kho').orderBy('ngay', 'desc').limit(45) : b === 'nhip' ? db.collection('nhip').orderBy('ngay', 'desc').limit(14) : b === 'chot' ? db.collection('chot').orderBy('tu', 'desc').limit(60) : db.collection(b));
 }
 /* Ghi lần lượt từng lần cho mỗi mục. d = null là xoá. */
 function ghi(b, id, d) {
+  if (b === 'cfg' && (id === 'giavon' || id === 'quydoi')) chotTuan();
   if (K.loai !== 'db') {
     if (d) D[b].set(id, d); else D[b].delete(id);
     try { d ? localStorage.setItem(MAY + b + '/' + id, JSON.stringify(d)) : localStorage.removeItem(MAY + b + '/' + id); } catch { tin('Bộ nhớ của máy đã đầy, chưa lưu được.'); }
@@ -88,9 +89,26 @@ function canNgay(ds) {
 /* ---------- Trạng thái đang xem ---------- */
 const S = { tab: 'hom-nay', ngay: null, ky: 'ngay', xep: 'ds', kieu: 'ds', tuan: 'mat', tdo: 'sl', kho: null, kdo: 'thung', hdv: '', xemk: '', xkho: '', timkho: '', nkho: '', kenh: '', cua: '', ban: '', sp: '', nhom: '', lui: {}, bgk: '', bgx: '', timbg: '', tim: '', mo: {}, hop: null };
 const cfg = id => D.cfg.get(id) || null;
+/* ---------- Giá vốn theo tuần ----------
+   Tuần đang chạy dùng giá vốn hiện tại (cfg/giavon, cfg/quydoi). Sang thứ Hai, app chép nguyên bộ giá đó vào chot/<thứ Hai của tuần vừa rồi>, từ đó tuần ấy cố định.
+   Tuần không có bản chốt riêng thì dùng bản chốt gần nhất sau nó; chưa có bản nào sau nó thì dùng giá hiện tại. */
+const tuanNay = () => T.dauTuan(homNay()), dsChot = () => [...D.chot.keys()].sort();
+const banChot = t => t >= tuanNay() ? null : dsChot().find(x => x >= t) || null;
+const giaVonTuan = t => { const x = t && banChot(t), g = x ? D.chot.get(x) : cfg('giavon') || {}; return { id: x || '', gia: g.gia || {}, thung: g.thung || {}, dong: g.dong || {}, ds: (x ? g.ds : cfg('quydoi')?.ds) || [] }; };
+const banGia = (tu, tay) => { const g = cfg('giavon'); return g?.gia && Object.keys(g.gia).length ? { tu, gia: g.gia, thung: g.thung || {}, dong: g.dong || {}, ds: cfg('quydoi')?.ds || [], nguon: g.nguon || '', luc: new Date().toISOString(), ...(tay ? { tay: 1 } : {}) } : null; };
+let dangChot = '';
+function chotTuan() {
+  if (!K.da.has('cfg') || !K.da.has('chot') || K.loi) return;
+  const tu = T.luiNgay(tuanNay(), -7); if (dangChot === tu || D.chot.has(tu)) return; const d = banGia(tu); if (!d) return; dangChot = tu;
+  if (K.loai !== 'db') { ghi('chot', tu, d); return; }
+  K.db.doc('chot/' + tu).get().then(s => s.exists || ghi('chot', tu, d)).catch(() => { dangChot = ''; });
+}
 const C = () => tinh('C', () => {
   const h = cfg('hethong') || {}, g = cfg('giavon') || {}, t = cfg('tach') || {};
-  return T.dungCfg({ he: h.ds || [], ma: (cfg('makhach') || {}).ds || [], quydoi: (cfg('quydoi') || {}).ds || [], gia: g.gia || {}, tach: t.tach || [], vung: t.vung || {}, macDinh: t.macDinh, ch: (cfg('cuahang') || {}).ds });
+  const c = T.dungCfg({ he: h.ds || [], ma: (cfg('makhach') || {}).ds || [], quydoi: (cfg('quydoi') || {}).ds || [], gia: g.gia || {}, tach: t.tach || [], vung: t.vung || {}, macDinh: t.macDinh, ch: (cfg('cuahang') || {}).ds }), dau = dsChot()[0], qd = {};
+  /* Từ tuần chốt đầu tiên trở đi, lãi của mọi ngày tính theo giá vốn của tuần đó. Ngày cũ hơn giữ giá vốn đã lưu lúc nạp sổ. */
+  c.vonNgay = n => { const t = T.dauTuan(n); if (!dau || t < dau) return null; const x = banChot(t); if (!x) return c.qd; return qd[x] ||= T.dungCfg({ gia: D.chot.get(x).gia, quydoi: D.chot.get(x).ds }).qd; };
+  return c;
 });
 const NG = () => ({ giam: 30, lai: 10, tang: 5e6, tonCu: 2, laiThung: 1e5, nhom: {}, ...(cfg('nguong') || {}) });
 const moiNhat = () => tinh('moi', () => [...D.ngay.keys()].sort().pop() || null);
@@ -628,5 +646,5 @@ let henTin = 0;
 /* Thông báo phải nằm trong hộp thoại khi hộp đang mở, nếu không nút Hoàn tác bị lớp phủ che. */
 const datTin = () => { const h = $('#hop'); (h.open ? h : document.body).append($('#tin')); };
 function tin(chu, nut, lam) { const t = $('#tin'); t.innerHTML = `<div><span>${esc(chu)}</span>${nut ? `<button>${esc(nut)}</button>` : ''}</div>`; if (nut) $('button', t).onclick = () => { t.innerHTML = ''; lam(); }; t.onclick = e => { if (!e.target.closest('button')) t.innerHTML = ''; }; datTin(); clearTimeout(henTin); henTin = setTimeout(() => t.innerHTML = '', nut ? 9000 : 5000); }
-window.DH = { ngayChon, khongKho, tonDung, ngayTab, NHO_KG, giaTuan, giaDong, ghiGia, bangGiao, conHan, cuaKenh, maCua, hangCua, rutGon, layCho, sauCho, noiLui, soTuan, tenKy, nutChon, abc, nhomSp, donVi, sanPham, kenhSp, tongSp, ganSp, coSo, cuaHangNgay, KHO_CHUNG, tenCh, noiNhan, NGAY_GAN, VUNG, CA_HAI, GHI_VUNG, dauVung, khuVuc, tachDs, congNgay, xepHang, saleCua, tenGoi, tenKenh, nhanKenh, soKenh, le, khungTuan, bangNgay, ghiNgay, hangNgay, dongHang, doi_: doi, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, heSo, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, gioPhut, T, KH, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, hinh, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, BUOC, $, $$, THN, muc };
+window.DH = { giaVonTuan, banChot, banGia, dsChot, tuanNay, ngayChon, khongKho, tonDung, ngayTab, NHO_KG, giaTuan, giaDong, ghiGia, bangGiao, conHan, cuaKenh, maCua, hangCua, rutGon, layCho, sauCho, noiLui, soTuan, tenKy, nutChon, abc, nhomSp, donVi, sanPham, kenhSp, tongSp, ganSp, coSo, cuaHangNgay, KHO_CHUNG, tenCh, noiNhan, NGAY_GAN, VUNG, CA_HAI, GHI_VUNG, dauVung, khuVuc, tachDs, congNgay, xepHang, saleCua, tenGoi, tenKenh, nhanKenh, soKenh, le, khungTuan, bangNgay, ghiNgay, hangNgay, dongHang, doi_: doi, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, heSo, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, gioPhut, T, KH, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, hinh, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, BUOC, $, $$, THN, muc };
 }
