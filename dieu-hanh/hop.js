@@ -1,7 +1,7 @@
 /* Hộp thoại, nạp file, soạn tin và mọi thao tác bấm của app Điều hành bán hàng. */
 {
 'use strict';
-const { NHO_KG, giaTuan, giaDong, ghiGia, bangGiao, conHan, cuaKenh, maCua, hangCua, rutGon, layCho, sauCho, noiLui, soTuan, tenKy, nutChon, abc, nhomSp, donVi, sanPham, kenhSp, tongSp, ganSp, coSo, cuaHangNgay, KHO_CHUNG, tenCh, noiNhan, NGAY_GAN, VUNG, CA_HAI, GHI_VUNG, dauVung, khuVuc, tachDs, congNgay, xepHang, saleCua, tenGoi, tenKenh, nhanKenh, soKenh, le, khungTuan, bangNgay, ghiNgay, hangNgay, dongHang, T, KH, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, heSo, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
+const { ngayTab, NHO_KG, giaTuan, giaDong, ghiGia, bangGiao, conHan, cuaKenh, maCua, hangCua, rutGon, layCho, sauCho, noiLui, soTuan, tenKy, nutChon, abc, nhomSp, donVi, sanPham, kenhSp, tongSp, ganSp, coSo, cuaHangNgay, KHO_CHUNG, tenCh, noiNhan, NGAY_GAN, VUNG, CA_HAI, GHI_VUNG, dauVung, khuVuc, tachDs, congNgay, xepHang, saleCua, tenGoi, tenKenh, nhanKenh, soKenh, le, khungTuan, bangNgay, ghiNgay, hangNgay, dongHang, T, KH, khoKQ, hanKho, nhipNhom, banNgay, kyGuiKho, kyGuiDau, heSo, gopMot, tan, tru, chGon, canNgay, kgCua, dauKy, hetKy, cuoiKy, tenGon, doi_, S, D, K, C, NG, cfg, doc, ghi, tin, datTin, tinh, esc, ic, sl, tien, pt, f0, f1, f3, ngan, thu, thuNho, homNay, thangSau, tenThang, maMoi, maKhoa, khongDau, canh, viecMo, chuaSoVi, gioPhut, kyXem, ngayXem, moiNhat, tatCa, kenhTop, xinVe, ve, moKho, doiTrang, chiTietHang, veDsHang, $, $$, THN } = DH;
 const hopEl = $('#hop');
 const SALE = () => [...new Set(C().he.map(h => h.sale))].filter(Boolean), KENH = () => C().he.map(h => h.ten);
 const HANG = () => { const m = new Map(); for (const d of tatCa().slice(0, 45)) for (const h of d.H) m.set(T.gonTen(h).toLowerCase(), T.gonTen(h)); for (const [ten] of cfg('quydoi')?.ds || []) if (!m.has(ten.toLowerCase())) m.set(ten.toLowerCase(), ten); return [...m.values()].sort((a, b) => a.localeCompare(b, 'vi')); };
@@ -35,7 +35,7 @@ const DV = ['kg', 'Hộp', 'Thùng', 'Gói', 'Trái', 'Túi'], MUC = [['gap', 'G
 /* ---------- Các hộp thoại: trả về {ten, than, nut, xoa, luu} ---------- */
 /* Bảng lịch một tháng: bấm một ngày, một tuần hoặc cả tháng. Ở trang Bán hàng có thêm tuần và tháng, trang Chi tiết kênh và Chi tiết sản phẩm chỉ xem theo tuần. */
 function bangLich(a) {
-  const thang = S.tab === 'ban-hang', kenh = S.tab === 'kenh' || S.tab === 'san-pham', ca = thang || kenh, hn = homNay(), d1 = a.t + '-01', het = hetKy('thang', d1), n = ngayXem(), ky = thang ? S.ky : kenh ? 'tuan' : 'ngay', tu = dauKy(ky, n), den = hetKy(ky, n), ds = T.chuoiNgay(T.dauTuan(d1), hetKy('tuan', het)), dauSo = [...D.ngay.keys()].sort()[0] || hn;
+  const thang = S.tab === 'ban-hang', kenh = S.tab === 'kenh' || S.tab === 'san-pham' || S.tab === 'bao-gia', ca = thang || kenh, hn = homNay(), d1 = a.t + '-01', het = hetKy('thang', d1), n = ngayTab(), ky = thang ? S.ky : kenh ? 'tuan' : 'ngay', tu = dauKy(ky, n), den = hetKy(ky, n), ds = T.chuoiNgay(T.dauTuan(d1), hetKy('tuan', het)), dauSo = [...D.ngay.keys()].sort()[0] || hn;
   canNgay(ds.concat(T.luiNgay(d1, -1))); let o = `<span></span>${ds.slice(0, 7).map(x => `<span class="t">${THN[T.thuCua(x)]}</span>`).join('')}`;
   for (let i = 0; i < ds.length; i += 7) {
     const w = ds.slice(i, i + 7); o += !ca ? `<span class="w">${soTuan(w[0])}</span>` : `<button type="button" class="w" data-lam="chonky" data-v="tuan" data-n="${w[0]}" aria-label="${soTuan(w[0])}. Xem cả tuần ${ngan(w[0])}–${ngan(w[6])}" ${w[0] > hn ? 'disabled' : ''}>${soTuan(w[0])}</button>`;
@@ -444,11 +444,15 @@ async function luuKho(phan, a) {
   } catch (e) { for (const k of muc) k.loi = e.message; }
   doi_();
 }
+/* File giá vốn mới: giữ những gì chỉ có trong app (mã nhập tay, chi phí đóng gói, số gói mỗi thùng, dấu đã kiểm của loại không đổi giá). */
 function soGia(g, ten) {
-  const c = cfg('giavon') || { gia: {} }, doi_ = [], moi = {}, w = x => x == null ? 'chưa có' : f0.format(x);
-  for (const m in g.gia) if (!(m in c.gia) || Math.abs(c.gia[m] - g.gia[m]) >= .5) doi_.push([T.tenMa(m), w(c.gia[m]), w(g.gia[m])]);
-  for (const m in c.gia) if (!(m in g.gia)) doi_.push([T.tenMa(m), w(c.gia[m]), 'không còn']);
-  return ['xacnhan', { ten: 'File giá vốn', dau: `${doi_.length} mã khác với giá đang dùng.`, doi: doi_, ghi: [['cfg', 'giavon', { gia: g.gia, thung: g.thung, luc: new Date().toISOString(), nguon: ten, cho: [] }]] }];
+  const c = cfg('giavon') || { gia: {} }, cu = cfg('gianhap') || { sp: {}, ma: {} }, doi_ = [], w = x => x == null ? 'chưa có' : f0.format(x), n = { sp: { ...g.nhap.sp }, ma: { ...g.nhap.ma }, nguon: ten, luc: new Date().toISOString() };
+  for (const m in cu.ma) { if (!n.ma[m]) { if (!n.sp[cu.ma[m].sp] && !cu.sp[cu.ma[m].sp]?.tay) continue; n.ma[m] = cu.ma[m]; n.sp[cu.ma[m].sp] ||= cu.sp[cu.ma[m].sp]; } else if (!n.ma[m].goi && cu.ma[m].goi) n.ma[m] = { ...n.ma[m], goi: cu.ma[m].goi }; }
+  for (const t in n.sp) { const a = n.sp[t], b = cu.sp[t]; if (b && a !== b) n.sp[t] = { ...a, ...(a.goiT !== undefined && b.goiT ? { goiT: b.goiT } : {}), dung: a.thung != null && b.thung != null && Math.abs(a.thung - b.thung) < 1 ? b.dung || null : null }; }
+  const moi = DH.BG.apGia({ ...c, gia: { ...g.gia }, thung: g.thung, dong: {} }, n, Object.keys(n.ma));
+  for (const m in moi.gia) if (!(m in c.gia) || Math.abs(c.gia[m] - moi.gia[m]) >= .5) doi_.push([T.tenMa(m), w(c.gia[m]), w(moi.gia[m])]);
+  for (const m in c.gia) if (!(m in moi.gia)) doi_.push([T.tenMa(m), w(c.gia[m]), 'không còn']);
+  return ['xacnhan', { ten: 'File giá vốn', dau: `${doi_.length} mã khác với giá đang dùng.`, doi: doi_, ghi: [['cfg', 'giavon', { ...moi, nguon: ten, cho: [] }], ['cfg', 'gianhap', n]] }];
 }
 function soCauHinh(h, ten) {
   const c = Object.fromEntries((cfg('hethong')?.ds || []).map(x => [x.ten, x])), doi_ = [], t = x => x ? tien(x) : 'chưa có';
@@ -497,8 +501,8 @@ const LAM = {
   hop: e => { if (!$('#tin button')) $('#tin').innerHTML = ''; const d = e.dataset, ve_ = d.ve && S.hop ? { ten: S.hop.ten, args: S.hop.args, ve: S.hop.ve } : null; moHop(d.hop, d.id ? { id: d.id } : d.cho ? { cho: d.cho } : {}, ve_); },
   donghop: dongHop, vehop: veLai, xuatkenh: () => xuat(bangXuat), xuatsp: () => xuat(bangXuatSp),
   xoahop: () => { const h = HOP[S.hop.ten](S.hop.args || {}); veLai(); h.boXoa(); },
-  lui: e => xemNgay(cuoiKy(e.dataset.v, T.luiNgay(dauKy(e.dataset.v, ngayXem()), -1))), toi: e => { const x = T.luiNgay(hetKy(e.dataset.v, ngayXem()), 1); if (x <= homNay()) xemNgay(cuoiKy(e.dataset.v, x)); },
-  lich: () => moHop('lich', { t: ngayXem().slice(0, 7) }), ctdoi: e => { S.hop.args.n = e.dataset.n; veHop(); }, ctdu: () => { S.hop.args.du = 1; veHop(); }, lichdoi: e => { S.hop.args.t = e.dataset.n; veHop(); },
+  lui: e => xemNgay(cuoiKy(e.dataset.v, T.luiNgay(dauKy(e.dataset.v, ngayTab()), -1))), toi: e => { const x = T.luiNgay(hetKy(e.dataset.v, ngayTab()), 1); if (x <= homNay()) xemNgay(cuoiKy(e.dataset.v, x)); },
+  lich: () => moHop('lich', { t: ngayTab().slice(0, 7) }), ctdoi: e => { S.hop.args.n = e.dataset.n; veHop(); }, ctdu: () => { S.hop.args.du = 1; veHop(); }, lichdoi: e => { S.hop.args.t = e.dataset.n; veHop(); },
   chonky: e => { const { v, n } = e.dataset; if (S.tab === 'ban-hang') S.ky = v; dongHop(); xemNgay(v === 'ngay' ? n : cuoiKy(v, n)); }, ngay: e => xemNgay(e.dataset.n),
   xemkenh: e => denCho('kenh', { kenh: e.dataset.k, cua: '' }, e),
   chonk: e => { const { k = '', c = '', s = '' } = e.dataset; denCho('kenh', { kenh: k, cua: c, ban: s }, e); },
@@ -516,7 +520,7 @@ const LAM = {
   khongay: e => { S.kho = e.dataset.n === khoKQ().moi ? null : e.dataset.n; ve(); }, xemkho: e => { dongHop(); S.kho = e.dataset.n === khoKQ().moi ? null : e.dataset.n; location.hash = '#kho'; ve(); },
   chon: e => { const t = hopEl.contains(e); S[e.dataset.k] = e.dataset.v; ve(); if (t) veHop(); }, mo: e => { S.mo[e.dataset.k] = !S.mo[e.dataset.k]; ve(); },
   xong: e => { const id = e.dataset.id, v = D.viec.get(id); if (!v) return; const m = { ...v, xong: v.xong ? null : new Date().toISOString() }; m.xong && (m.xong = homNay() + m.xong.slice(10)); ghi('viec', id, m); tin(m.xong ? 'Đã xong: ' + v.ten : 'Đã mở lại việc.', 'Hoàn tác', () => ghi('viec', id, v)); },
-  themviec: e => { const x = canh().find(c => c.khoa === e.dataset.k); if (!x) return; const id = maMoi(), han = T.luiNgay(homNay(), x.muc === 'do' ? 1 : 3); ghi('viec', id, { ten: x.viec, han, muc: x.muc === 'do' ? 'gap' : 'quantrong', ai: x.sale || '', ht: x.ht || '', ghiChu: x.ten + '. ' + x.ct, khoa: x.khoa, nguon: 'cảnh báo ngày ' + ngan(homNay()), xong: null, tao: homNay() }); tin('Đã đưa vào kế hoạch, hạn ' + ngan(han) + '.', 'Sửa', () => moHop('viec', { id })); },
+  themviec: e => { const x = canh().find(c => c.khoa === e.dataset.k); if (!x) return; const id = maMoi(), han = T.luiNgay(homNay(), x.muc === 'do' ? 1 : 3); ghi('viec', id, { ten: x.viec, han, muc: x.muc === 'do' ? 'gap' : 'quantrong', ai: x.sale || '', ht: x.ht || '', ghiChu: x.ten + '. ' + x.ct, khoa: x.khoa, nguon: 'cảnh báo ngày ' + ngan(homNay()), xong: null, tao: homNay() }); tin('Đã đưa vào danh sách việc, hạn ' + ngan(han) + '.', 'Sửa', () => moHop('viec', { id })); },
   an: e => { const k = maKhoa(e.dataset.k), cu = D.tat.get(k) || null; ghi('tat', k, { den: T.luiNgay(homNay(), 6), khoa: e.dataset.k }); tin('Đã ẩn cảnh báo này 7 ngày.', 'Hoàn tác', () => ghi('tat', k, cu)); },
   hienlai: () => { for (const [k, v] of [...D.tat]) if (v.den >= homNay()) ghi('tat', k, null); },
   loixong: e => { const id = e.dataset.id, l = D.loi.get(id); ghi('loi', id, { ...l, xong: homNay() }); tin('Đã đánh dấu xử lý xong.', 'Hoàn tác', () => ghi('loi', id, l)); },
@@ -533,7 +537,7 @@ document.addEventListener('click', e => { const b = e.target.closest?.('[data-la
 /* Bấm vào con số trong bảng: ghép phần của dòng với phần của ô rồi mở bảng chi tiết. */
 const moCt = e => { const t = e.target.closest?.('[data-ct]'); if (!t || e.target.closest('button, a, input') || hopEl.contains(t)) return; const tr = t.closest('tr[data-ct]'); e.preventDefault(); moHop('ct', { ...(tr ? JSON.parse(tr.dataset.ct) : {}), ...JSON.parse(t.dataset.ct) }); };
 document.addEventListener('click', moCt); document.addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.matches?.('tr[data-ct]')) moCt(e); else if (e.target.matches?.('tr[data-lam]')) e.target.click(); });
-document.addEventListener('change', e => { const t = e.target; if (t.id === 'chonfile') { const f = [...t.files]; t.value = ''; napFile(f); } if (t.dataset.doi === 'soan') moHop('soan', { cho: t.value }, S.hop.ve); });
+document.addEventListener('change', e => { const t = e.target; if (t.id === 'chonfile') { const f = [...t.files]; t.value = ''; napFile(f); } if (t.dataset.chon) { S[t.dataset.chon] = t.value; ve(); } if (t.dataset.doi === 'soan') moHop('soan', { cho: t.value }, S.hop.ve); });
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'tim') { S.tim = t.value; $('#dsh').innerHTML = veDsHang(kyXem(S.ky, ngayXem())); } if (t.id === 'timkho') { S.timkho = t.value; $('#dsgiao').innerHTML = bangGiao(khoXem()); } if (t.id === 'timgia') { S.hop.args.tim = t.value; $('#dsgia').innerHTML = dsGia(t.value); } if (t.id === 'timkenh') { S.hop.args = { tim: t.value }; $('#dskenh').innerHTML = dsKenh(S.hop.args); $('.hthan', hopEl).scrollTop = 0; } if (t.id === 'timsp') { S.hop.args = { tim: t.value }; $('#dssp').innerHTML = dsSanPham(S.hop.args); $('.hthan', hopEl).scrollTop = 0; } });
 document.addEventListener('toggle', e => { const d = e.target, id = d.dataset?.mo; if (!id) return; if (d.open) S.mo[id] = true; else if (d.classList.contains('cuah')) S.mo[id] = false; else delete S.mo[id]; if (d.open && d.classList.contains('cuah') && !$(':scope > .cuac', d)) d.insertAdjacentHTML('beforeend', hangCua(d.dataset.h, +d.dataset.v, d.dataset.c)); if (d.open && d.classList.contains('mh') && !$(':scope > div', d)) { const k = kyXem(S.ky, ngayXem()), x = k.sl.find(y => 'mh' + maKhoa(y.k) === id); if (x) d.insertAdjacentHTML('beforeend', chiTietHang(x, k)); } }, true);
 document.addEventListener('focusout', e => { if (e.target.id === 'tim') xinVe(); });
@@ -548,7 +552,8 @@ document.addEventListener('visibilitychange', sangNgay); setInterval(sangNgay, 6
 
 /* ---------- Khởi động, giữ nguyên chỗ đang xem khi app cập nhật bản mới ---------- */
 const truong = () => S.hop ? Object.fromEntries($$('#bieu [name], #o-cho').map(x => [x.id, x.value])) : null;
-window.claude?.hot?.snapshot?.(() => ({ s: { ngay: S.ngay, ky: S.ky, xep: S.xep, kieu: S.kieu, tuan: S.tuan, tdo: S.tdo, kho: S.kho, kdo: S.kdo, hdv: S.hdv, xemk: S.xemk, xkho: S.xkho, timkho: S.timkho, nkho: S.nkho, kenh: S.kenh, cua: S.cua, ban: S.ban, sp: S.sp, nhom: S.nhom, lui: S.lui, tim: S.tim, mo: S.mo }, ngu: NGU.ma, hop: S.hop && S.hop.ten !== 'nap' ? S.hop : null, truong: truong() }));
+window.claude?.hot?.snapshot?.(() => ({ s: { ngay: S.ngay, ky: S.ky, xep: S.xep, kieu: S.kieu, tuan: S.tuan, tdo: S.tdo, kho: S.kho, kdo: S.kdo, hdv: S.hdv, xemk: S.xemk, xkho: S.xkho, timkho: S.timkho, nkho: S.nkho, kenh: S.kenh, cua: S.cua, ban: S.ban, sp: S.sp, nhom: S.nhom, bgk: S.bgk, bgl: S.bgl, lui: S.lui, tim: S.tim, mo: S.mo }, ngu: NGU.ma, hop: S.hop && S.hop.ten !== 'nap' ? S.hop : null, truong: truong() }));
+Object.assign(HOP, DH.BG.HOP); Object.assign(LAM, DH.BG.LAM); Object.assign(DH, { o, doiO: doi, soGo, xuat });
 function batDau(d) {
   Object.assign(S, d?.s || {}); if (d?.ngu) NGU.doi(d.ngu); S.tab = location.hash.slice(1) || 'hom-nay'; doiTrang();
   moKho().then(() => { if (d?.hop && HOP[d.hop.ten]) { const cho = setInterval(() => { if (!D.cfg.size && K.loai === 'db') return; clearInterval(cho); try { S.hop = d.hop; veHop(); for (const id in d.truong || {}) { const e = document.getElementById(id); if (e) { e.value = d.truong[id]; if (id === 'o-van') NGU.giu(e); } } } catch { dongHop(); } }, 150); setTimeout(() => clearInterval(cho), 8000); } });

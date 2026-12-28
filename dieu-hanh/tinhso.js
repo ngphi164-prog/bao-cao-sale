@@ -548,7 +548,19 @@ function docGiaVon(sheets) {
   const h = s.dong.findIndex(r => r.some(x => sach(x) === 'Tổng giá vốn')); if (h < 0) throw new Error('Sheet "Quy cách bán" thiếu cột "Tổng giá vốn".');
   const dau = s.dong[h].map(sach), iG = dau.indexOf('Tổng giá vốn'), iT = dau.findIndex(x => /đơn vị\/thùng/i.test(x)), iL = dau.findIndex(x => /lãi\/thùng/i.test(x)), gia = {}, thung = {};
   for (const r of s.dong.slice(h + 1)) { const m = sach(r[0]); if (!m) continue; if (typeof r[iG] === 'number') gia[m] = r[iG]; if (iT >= 0 && so(r[iT]) > 0 && (iL < 0 || r[iL] === true || r[iL] === 1 || sach(r[iL]).toUpperCase() === 'TRUE')) thung[m] = so(r[iT]); }
-  return { gia, thung };
+  /* Giá nhập và cách chia ra từng mã, cho trang Giá vốn. Hàng nhập theo gói (giá ghi cho 1 gói) có goiT là số gói một thùng, 0 là chưa biết. */
+  const sp = {}, ma = {}, g = sheets.find(x => sach(x.ten) === 'Giá vốn'), hg = g ? g.dong.findIndex(r => r.some(x => /^Giá thùng \(-VAT\)/.test(sach(x)))) : -1, dung = x => x === true || x === 1 || sach(x).toUpperCase() === 'TRUE', n_ = x => { const v = so(x); return v > 0 ? v : null; };
+  if (hg >= 0) {
+    const d = g.dong[hg].map(sach), c = q => d.findIndex(x => q.test(x)), iv = c(/^VAT/), ix = c(/^Xuất xứ/), ih = c(/^Số hộp/), ik = c(/^Số kg/), it = c(/^Số trái/), ic_ = c(/^Ghi chú/), in_ = c(/^Ngày nhập/), ig = c(/^Giá thùng \(-VAT\)/);
+    for (const r of g.dong.slice(hg + 1)) { const t = sach(r[0]); if (t) sp[t] = { xx: sach(r[ix]), thung: typeof r[ig] === 'number' && r[ig] > 0 ? r[ig] : null, vat: typeof r[iv] === 'number' ? r[iv] : .05, hop: n_(r[ih]), kg: n_(r[ik]), trai: n_(r[it]), ghi: sach(r[ic_]), ngay: ngayCua(r[in_]) || null }; }
+    const iP = dau.findIndex(x => /^Sản phẩm/.test(x)), iC = dau.indexOf('Tính theo'), iS = dau.indexOf('Số lượng'), iD = dau.indexOf('Chi phí đóng gói'), iR = dau.findIndex(x => /^Làm tròn/.test(x)), iN = dau.indexOf('Ghi chú'), THEO = { 'kg': 'kg', 'trái': 'trai', 'hộp': 'hop' }, bo = x => x.toUpperCase().replace(/\s+/g, ' ').trim();
+    for (const r of s.dong.slice(h + 1)) {
+      const m = sach(r[0]), p = bo(sach(r[iP])); if (!m || !p) continue; const hai = /\(50\/50\)/.test(p) ? p.replace('(50/50)', '').split('+').map(bo) : [p]; if (!hai.every(x => sp[x])) continue;
+      ma[m] = { sp: hai[0], ...(hai[1] ? { sp2: hai[1] } : {}), theo: THEO[sach(r[iC]).toLowerCase()] || 'hop', sl: typeof r[iS] === 'number' ? r[iS] : so(r[iS]) || 1, goi: n_(r[iD]) || 0, tron: dung(r[iR]), ghi: sach(r[iN]) };
+      if (!hai[1] && iL >= 0 && !dung(r[iL]) && sp[p].hop === 1) sp[p].goiT ??= 0;
+    }
+  }
+  return { gia, thung, nhap: { sp, ma } };
 }
 
 /* ---------- 8. Cảnh báo ---------- */
