@@ -3,7 +3,7 @@
    node giavon.js <giavon.txt> <gianhap.txt> <thư mục ra> <ngày sửa trên Drive, YYYY-MM-DD> <bảng giá.xlsx...>
 
    giavon.txt, gianhap.txt: bản đọc từ kho của app (cfg/giavon, cfg/gianhap), mỗi dòng một mục {id, data, version}.
-   Bảng giá: đưa đủ mọi bảng, vì giá ở các bảng phải giống nhau; loại hàng nào khác nhau giữa các bảng thì giữ giá cũ.
+   Bảng giá: một file là đủ vì giá vốn dùng chung. Đưa nhiều file thì loại hàng nào ghi khác nhau sẽ giữ giá cũ.
    Giá của một loại đổi quá 30% hoặc bị xoá trống cũng giữ giá cũ, chờ người dùng xác nhận.
    Đã được người dùng xác nhận thì thêm --nhan "TÊN LOẠI" cho từng loại.
    Ra: giavon.json, gianhap.json (chỉ có khi cần ghi) và in tóm tắt. Lệnh này không tự ghi vào kho. */
