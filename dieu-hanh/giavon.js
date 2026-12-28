@@ -34,7 +34,7 @@ function gop(cacBang, gv, cu, { nhan = [], ngay = null, sua = null } = {}) {
   const n = { ...cu, sp: { ...cu.sp }, ma: { ...cu.ma } }, gia = { ...gv.gia }, thung = { ...gv.thung }, dong = { ...gv.dong }, doi = [], loaiDoi = [], khac = [];
   for (const t in g.nhap.sp) {
     if (bo.has(t)) continue; const a = g.nhap.sp[t], b = cu.sp[t], cungGia = b && a.thung != null && b.thung != null && Math.abs(a.thung - b.thung) < 1;
-    n.sp[t] = { ...a, ...(a.goiT !== undefined && b?.goiT ? { goiT: b.goiT } : {}), ghi: b?.ghi && b.ghi.startsWith(a.ghi || '') ? b.ghi : a.ghi, dung: cungGia ? b.dung || null : null };
+    n.sp[t] = { ...a, ...(b?.het && a.thung == null ? { het: b.het } : {}), ...(a.goiT !== undefined && b?.goiT ? { goiT: b.goiT } : {}), ghi: b?.ghi && b.ghi.startsWith(a.ghi || '') ? b.ghi : a.ghi, dung: cungGia ? b.dung || null : null };
     if (!cungGia && (a.thung != null || b?.thung != null)) loaiDoi.push([t, b?.thung ?? null, a.thung]);
   }
   for (const m in g.nhap.ma) { const x = g.nhap.ma[m], b = cu.ma[m]; if (bo.has(x.sp) || bo.has(x.sp2)) continue; n.ma[m] = !x.goi && b?.goi ? { ...x, goi: b.goi } : x; }

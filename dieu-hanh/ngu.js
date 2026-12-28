@@ -1236,6 +1236,7 @@ Cách chia => How it splits
 Giá nhập tính theo gói => Bought per pack
 Trộn nửa nửa với {} => Mixed half and half with {}
 đóng gói {} => packing {}
+hết mùa => out of season
 Chưa có giá nhập. => No purchase price yet.
 đang dùng {} => in use {}
 Cập nhật giá => Update price
