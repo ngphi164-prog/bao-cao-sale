@@ -87,7 +87,7 @@ function canNgay(ds) {
 }
 
 /* ---------- Trạng thái đang xem ---------- */
-const S = { tab: 'hom-nay', ngay: null, ky: 'ngay', xep: 'ds', kieu: 'ds', tuan: 'mat', tdo: 'sl', kho: null, kdo: 'thung', hdv: '', xemk: '', xkho: '', timkho: '', nkho: '', kenh: '', cua: '', ban: '', sp: '', nhom: '', lui: {}, bgk: '', bgx: '', timbg: '', tim: '', mo: {}, hop: null };
+const S = { tab: 'hom-nay', ngay: null, ky: 'ngay', xep: 'ds', kieu: 'ds', tuan: 'mat', tdo: 'sl', kho: null, kdo: 'thung', hdv: '', xemk: '', xkho: '', timkho: '', nkho: '', kenh: '', cua: '', ban: '', sp: '', nhom: '', lui: {}, bgk: '', bgx: '', timbg: '', timgv: '', tim: '', mo: {}, hop: null };
 const cfg = id => D.cfg.get(id) || null;
 /* ---------- Giá vốn theo tuần ----------
    Tuần đang chạy dùng giá vốn hiện tại (cfg/giavon, cfg/quydoi). Sang thứ Hai, app chép nguyên bộ giá đó vào chot/<thứ Hai của tuần vừa rồi>, từ đó tuần ấy cố định.
