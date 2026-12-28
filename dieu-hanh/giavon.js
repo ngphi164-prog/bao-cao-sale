@@ -1,6 +1,6 @@
 /* Cập nhật giá vốn của app theo các bảng giá trên Drive, chạy từ dòng lệnh. Không chứa dữ liệu công ty.
 
-   node giavon.js <giavon.txt> <gianhap.txt> <thư mục ra> <ngày sửa trên Drive, YYYY-MM-DD> <bảng giá.xlsx...>
+   node giavon.js <giavon.txt> <gianhap.txt> <thư mục ra> <modifiedTime của file trên Drive> <bảng giá.xlsx...>
 
    giavon.txt, gianhap.txt: bản đọc từ kho của app (cfg/giavon, cfg/gianhap), mỗi dòng một mục {id, data, version}.
    Bảng giá: một file là đủ vì giá vốn dùng chung. Đưa nhiều file thì loại hàng nào ghi khác nhau sẽ giữ giá cũ.
@@ -19,7 +19,7 @@ function tinhMa(nhap, ten) {
   const n = m.tron ? Math.floor(tong / m.sl + 1e-9) : tong / m.sl; if (!(n > 0)) return null;
   return { von: (m.tron ? s.thung / n : s.thung / tong * m.sl) + goi, thung: s.goiT !== undefined ? s.goiT || null : n, du: m.tron ? tong - n * m.sl : 0 };
 }
-function gop(cacBang, gv, cu, { nhan = [], ngay = null } = {}) {
+function gop(cacBang, gv, cu, { nhan = [], ngay = null, sua = null } = {}) {
   const g = cacBang[0], giu = [], bo = new Set(), kyn = (b, t) => JSON.stringify([b.nhap.sp[t], Object.entries(b.nhap.ma).filter(([, m]) => m.sp === t || m.sp2 === t).sort().map(([k, m]) => [k, m, b.gia[k]])]);
   if (!Object.keys(g.nhap.sp).length) throw new Error('Bảng giá thiếu sheet "Giá vốn".');
   const loai = [...new Set(cacBang.flatMap(b => Object.keys(b.nhap.sp)))];
@@ -46,17 +46,17 @@ function gop(cacBang, gv, cu, { nhan = [], ngay = null } = {}) {
     if (n.sp[q.sp].goiT !== undefined) { if (y.thung) dong[m] = y.thung; } else if (y.thung) thung[m] = Math.round(y.thung * 1e4) / 1e4;
   }
   const nguon = 'Bảng giá trên Drive' + (ngay ? ', sửa ' + +ngay.slice(8) + '.' + +ngay.slice(5, 7) : ''), gon = o => JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : k === 'luc' || k === 'nguon' ? undefined : v);
-  const luc = new Date().toISOString(), gv1 = { ...gv, gia, thung, dong, nguon, luc }, n1 = { ...n, nguon, luc };
-  return { gv: gv1, nhap: n1, doi, loaiDoi, giu, khac, ghi: gon(gv1) !== gon(gv) || gon(n1) !== gon(cu) || nguon !== gv.nguon || nguon !== cu.nguon };
+  const luc = new Date().toISOString(), gv1 = { ...gv, gia, thung, dong, nguon, luc }, n1 = { ...n, nguon, luc, ...(sua ? { sua } : {}) };
+  return { gv: gv1, nhap: n1, doi, loaiDoi, giu, khac, ghi: gon(gv1) !== gon(gv) || gon(n1) !== gon(cu) || nguon !== gv.nguon || nguon !== cu.nguon || !!sua && sua !== cu.sua };
 }
 module.exports = { gop, tinhMa };
 
 if (require.main === module) (async () => {
   const a = process.argv.slice(2), nhan = []; for (let i; (i = a.indexOf('--nhan')) >= 0;) nhan.push(a.splice(i, 2)[1]);
-  const [fg, fn, ra, ngay, ...bang] = a; if (!bang.length || !/^\d{4}-\d\d-\d\d$/.test(ngay)) { console.error('Cách dùng: node giavon.js <giavon.txt> <gianhap.txt> <thư mục ra> <YYYY-MM-DD> <bảng giá.xlsx...> [--nhan "TÊN LOẠI"]'); process.exit(2); }
+  const [fg, fn, ra, sua, ...bang] = a; if (!bang.length || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(sua)) { console.error('Cách dùng: node giavon.js <giavon.txt> <gianhap.txt> <thư mục ra> <modifiedTime của Drive> <bảng giá.xlsx...> [--nhan "TÊN LOẠI"]'); process.exit(2); }
   const doc = f => JSON.parse(fs.readFileSync(f, 'utf8').split('\n').find(l => l.startsWith('{'))), G = doc(fg), N = doc(fn), so = v => v == null ? 'chưa có' : Math.round(v).toLocaleString('vi-VN');
   const cac = []; for (const f of bang) { const b = fs.readFileSync(f); cac.push(T.docGiaVon(await T.docXlsx(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))); }
-  const r = gop(cac, G.data, N.data, { nhan, ngay });
+  const ngay = new Date(Date.parse(sua) + 7 * 36e5).toISOString().slice(0, 10), r = gop(cac, G.data, N.data, { nhan, ngay, sua });
   console.log(`Đọc ${bang.length} bảng giá, ${Object.keys(cac[0].gia).length} mã.`);
   console.log(r.loaiDoi.length ? 'Loại hàng đổi giá thùng (chưa VAT):' : 'Không loại hàng nào đổi giá.'); for (const [t, c, m] of r.loaiDoi) console.log(`  ${t}: ${so(c)} → ${so(m)}`);
   if (r.doi.length) console.log('Mã đổi giá vốn:'); for (const [t, c, m] of r.doi) console.log(`  ${t}: ${so(c)} → ${so(m)}`);
