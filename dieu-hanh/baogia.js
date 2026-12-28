@@ -36,6 +36,8 @@ const quyDoi = (t = '') => tinh('bgq' + (t && banChot(t) || ''), () => { const m
 function vonHang(mat, dv, t = '') {
   const ct = quyDoi(t).get(mat.toLowerCase() + '|' + dv.toLowerCase()), g = giaVonTuan(t); if (!ct) return { von: null, can: null };
   let von = 0, can = 0; for (const [ma, n] of ct) { const t = g.dong?.[ma] ?? g.thung?.[ma]; von = von == null || g.gia[ma] == null ? null : von + g.gia[ma] * n; can = can == null || !t ? null : can + NG().laiThung * n / t; }
+  /* Hộp, gói mà người dùng để 1 đơn vị = 1 thùng thì không xét mức lãi mỗi thùng, chỉ xét lỗ hay không. */
+  if (dv !== 'Thùng' && ct.length === 1 && (g.dong?.[ct[0][0]] ?? g.thung?.[ct[0][0]]) === 1) return { von, can: null, thung: null, motT: 1, ma: ct };
   return { von, can, thung: can ? NG().laiThung / can : null, ma: ct };
 }
 
@@ -46,14 +48,14 @@ const tuanXem = () => { const n = ngayXem(), t = T.dauTuan(n), du = x => T.chuoi
 /* Nhóm hàng đang tồn quá lâu: { nhóm: { du: số ngày đủ bán, max } }. */
 const tonLau = () => tinh('bgt', () => { const du = T.duNgay(tatCa()); return du.length ? Object.fromEntries(T.phuTon(tonDung(), du, C(), NG()).filter(x => x.du && x.max && x.du > 2 * x.max).map(x => [x.nhom, x])) : {}; });
 /* sau = 1: tính theo giá vốn của tuần kế tiếp. */
-const tinhLai = (x, p, sau) => { const von = sau ? x.vonS : x.von, can = sau ? x.canS : x.can, nhan = p * (1 - x.ck), lai = von == null ? null : nhan - von; return { gia: p, nhan, lai, laiT: lai == null || !can ? null : lai / can * NG().laiThung, pct: lai == null || !nhan ? null : lai / nhan }; };
+const tinhLai = (x, p, sau) => { const motT = sau ? x.motS : x.motT; const von = sau ? x.vonS : x.von, can = sau ? x.canS : x.can, nhan = p * (1 - x.ck), lai = von == null ? null : nhan - von; return { gia: p, nhan, lai, motT, laiT: lai == null || !can ? null : lai / can * NG().laiThung, pct: lai == null || !nhan ? null : lai / nhan }; };
 function giaKenh(tu) {
   return tinh('bg' + tu, () => {
     const w = T.chuoiNgay(tu, T.luiNgay(tu, 6)), m = new Map(), c = C(), si = c.macDinh, k = khungTuan(T.luiNgay(tu, 6)), lay = (h, mat, u) => { const id = [h, mat, u].join('|'); if (!m.has(id)) m.set(id, { id, ht: h, mat, u, sl: 0, ds: 0, kg: 0, tang: 0 }); return m.get(id); };
     for (const n of w) { const d = D.ngay.get(n); if (d) for (const r of d.r) { const h = d.T[r[0]], mat = T.gonTen(d.H[r[1]]); if (c.kenh(h) === 'Ký gửi' || !T.laHang(mat) || !(r[4] > 0)) continue; const x = lay(h, mat, d.U[r[2]]); if (r[3]) x.tang += r[4]; else if (r[6] > 0) { x.sl += r[4]; x.ds += r[6]; x.kg += r[5]; } } }
     const bo = [], ra = [];
     for (const x of m.values()) {
-      if (!x.ds) continue; const bq = x.ds / x.sl, g = giaTuan(k, x.ht), v = vonHang(x.mat, x.u, tu), vs = vonHang(x.mat, x.u, T.luiNgay(tu, 7)); Object.assign(x, v, { vonS: vs.von, canS: vs.can, thungS: vs.thung, ck: c.theo[x.ht]?.ck || 0, nhom: T.nhomCua(x.mat), sale: c.sale(x.ht) });
+      if (!x.ds) continue; const bq = x.ds / x.sl, g = giaTuan(k, x.ht), v = vonHang(x.mat, x.u, tu), vs = vonHang(x.mat, x.u, T.luiNgay(tu, 7)); Object.assign(x, { motT: 0 }, v, { motS: vs.motT, vonS: vs.von, canS: vs.can, thungS: vs.thung, ck: c.theo[x.ht]?.ck || 0, nhom: T.nhomCua(x.mat), sale: c.sale(x.ht) });
       if (x.ht === si) { x.gia = Math.round(bq); x.kieu = 'bq'; if (x.von && x.gia < x.von * .4) { bo.push(x); continue; } }
       else {
         const l = Object.entries(g).filter(([q]) => q.startsWith(x.mat + '|')).flatMap(([q, a]) => a.filter(y => y.thung === (x.u === 'Thùng' && q !== x.mat + '|Thùng'))), cuoi = Math.max(...l.map(y => y.ngay.at(-1)));
@@ -67,7 +69,7 @@ function giaKenh(tu) {
 /* Giá đề xuất. Lãi dưới mức thì tăng đến giá đủ mức. Lãi dày mà hàng tồn quá lâu thì giảm 5%, miễn là vẫn đủ mức và bán thêm không quá 35% là hoà. Còn lại giữ giá. */
 function deXuat(x, tu) {
   const giu = tinhLai(x, x.gia, 1); /* giữ giá cũ thì tuần tới lãi bao nhiêu */
-  x.san = x.vonS == null || !x.canS ? null : len((x.vonS + x.canS) / (1 - x.ck)); x.loai = x.vonS == null ? 'von' : giu.lai < 0 && !x.canS ? 'lo' : !x.canS ? 'dong' : 'giu'; x.goi = x.gia;
+  x.san = x.vonS == null || !x.canS ? null : len((x.vonS + x.canS) / (1 - x.ck)); x.loai = x.vonS == null ? 'von' : giu.lai < 0 && !x.canS ? 'lo' : !x.canS && !x.motS ? 'dong' : 'giu'; x.goi = x.gia;
   if (x.loai === 'lo') { x.goi = len(x.vonS / (1 - x.ck)); }
   else if (x.san != null && thieu(giu.laiT)) { x.goi = x.san; x.loai = giu.lai < 0 && !(x.nay.lai >= 0) ? 'lo' : 'tang'; }
   else if (x.loai === 'giu' && x.ds >= 2e6 && tonLau()[x.nhom]) { const p = len(x.gia * .95), y = tinhLai(x, p, 1), them = giu.lai / y.lai - 1; if (p < x.gia && p >= x.san && them > 0 && them <= .35) { x.goi = p; x.loai = 'giam'; x.hoa = them; } }
@@ -146,11 +148,11 @@ function bangSp() {
 function trangGia() {
   const tu = tuanXem(), b = giaKenh(tu), k1 = tenW(tu), k2 = tenW(b.sau), h = b.ds.some(x => x.ht === S.bgk) ? S.bgk : '', loc = b.ds.filter(x => !h || x.ht === h), co = loc.filter(x => x.nay.laiT != null), muc = NG().laiThung, thap = co.filter(x => thieu(x.nay.laiT)), lo = loc.filter(x => x.nay.lai < 0);
   const lai = (f) => loc.reduce((s, x) => s + (x.nay.lai == null ? 0 : f(x) * x.sl), 0), l0 = lai(x => x.nay.lai), l1 = lai(x => x.moi.lai), kenh = [...new Set(b.ds.map(x => x.ht))].map(t => ({ t, d: b.ds.filter(x => x.ht === t).reduce((s, x) => s + x.ds, 0) })).sort((x, y) => y.d - x.d), doi = lanDoi(tu), dd = doi.filter(x => !h || x.ht === h), yk = yKien(b, doi), dauP = ngayGia(), theoSp = S.bgx === 'sp' && !h;
-  const lai_ = (y, moi) => `<td class="${moi ? 'moi ' : ''}${y.lai < 0 || y.laiT != null && thieu(y.laiT) ? 'do' : ''}">${y.lai == null ? '–' : `${so_(y.lai)}<span class="mo">${y.laiT == null ? 'chưa rõ thùng' : so_(y.laiT)}</span>`}</td>`;
+  const lai_ = (y, moi) => `<td class="${moi ? 'moi ' : ''}${y.lai < 0 || y.laiT != null && thieu(y.laiT) ? 'do' : ''}">${y.lai == null ? '–' : `${so_(y.lai)}<span class="mo">${y.laiT != null ? so_(y.laiT) : y.motT ? '' : 'chưa rõ thùng'}</span>`}</td>`;
   const hang = x => `<tr data-lam="hop" data-hop="giade" data-id="${esc(x.id)}" tabindex="0"><td class="name">${esc(x.mat)}<span class="mo"><span>${sl(x.sl)} ${dvn(x.u)}</span>${x.tang ? ` <span>tặng ${sl(x.tang)}</span>` : ''}</span></td><td>${x.von == null ? '<span class="mo">chưa có</span>' : so_(x.von)}${vonMoi(x) ? `<span class="mo">${k2}: ${so_(x.vonS)}</span>` : ''}</td><td>${f0.format(x.gia)}${x.kieu === 'bq' ? '<span class="mo">bình quân</span>' : ''}</td>${lai_(x.nay)}<td class="moi"><b>${x.vonS == null ? '–' : f0.format(x.de)}</b>${Math.abs(x.doi) > .0005 ? `<span class="mo ${x.doi > .1 ? 'manh' : ''}">${dauPt(x.doi)}</span>` : ''}${x.chot != null ? '<span class="mo">đã chốt</span>' : ''}</td>${lai_(x.moi, 1)}</tr>`;
   const bang = ds => `<div class="scroll"><table class="bgia sau"><thead><tr><th class="name">Mặt hàng</th><th>Giá vốn</th><th>Giá <span>${k1}</span></th><th>Lãi <span>${k1}</span></th><th class="moi">Giá <span>${k2}</span></th><th class="moi">Lãi <span>${k2}</span></th></tr></thead><tbody>${ds.map(hang).join('')}</tbody></table></div>`;
   const nhom = h ? '' : kenh.map(x => { const l = loc.filter(y => y.ht === x.t), id = 'bg|' + x.t, can = l.filter(canSuaGia).length; return `<details class="gapl bgk" data-mo="${esc(id)}" ${S.mo[id] ? 'open' : ''}><summary>${ic('phai')}<span class="t"><b>${esc(x.t)}</b> <span class="mo nho">chiết khấu ${pt(l[0].ck, 1)}</span></span><span class="mo nho dem"><span>${l.length} mã</span>${can ? ` <span class="can">${can} cần sửa</span>` : ''}</span></summary>${bang(l)}</details>`; }).join('');
-  const chuaV = loc.filter(x => x.loai === 'von'), chuaD = loc.filter(x => x.vonS != null && !x.canS), chotT = banChot(tu);
+  const chuaV = loc.filter(x => x.loai === 'von'), chuaD = loc.filter(x => x.vonS != null && !x.canS && !x.motS), chotT = banChot(tu);
   return `<section class="bang"><div class="rong"><div class="dauk">${ngayChon(dauP, '', 'tuan')}<label class="chonk"><span>Kênh</span><select class="oc" data-chon="bgk"><option value="">Tất cả kênh</option>${kenh.map(x => `<option value="${esc(x.t)}" ${x.t === h ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select>${ic('phai')}</label></div>
   <h1>${!b.ds.length ? 'Chưa có sổ trong kỳ này' : thap.length ? `${thap.length} mã lãi dưới ${f0.format(muc)} đ mỗi thùng` : 'Mọi mã đều đủ lãi mỗi thùng'}</h1>
   <p>${b.ds.length ? `<span>Giá đang bán ${k1} (${khoang(tu)}).</span> <span>Giá đề xuất cho ${k2} (${khoang(b.sau)}).</span> <span>${chotT === tu ? `Giá vốn ${k1} đã chốt.` : chotT ? `Giá vốn theo bản chốt ${tenW(chotT)}.` : `Giá vốn ${k1} chưa chốt, còn thay đổi theo file.`}</span>` : 'Nạp sổ Misa để xem số.'}</p>
@@ -290,6 +292,7 @@ function luuNhap(n, gv, chu) { const n0 = cfg('gianhap'), g0 = cfg('giavon'), q0
 const soDoi = (g, moi, cac) => cac.filter(m => moi.gia[m] != null && (g.gia[m] == null || Math.abs(moi.gia[m] - g.gia[m]) >= .5)).map(m => [esc(T.tenMa(m)), g.gia[m] == null ? 'chưa có' : f0.format(g.gia[m]), `<b>${f0.format(moi.gia[m])}</b>`]);
 /* Hai dòng về một thùng: chứa bao nhiêu đơn vị và giá vốn cả thùng. Hàng bán nguyên thùng thì giá vốn ở trên đã là một thùng nên chỉ thêm số hộp hoặc kg bên trong. */
 function dongThung(x) {
+  if (x.motT || x.motS) return [];
   if (x.u === 'Thùng') { const [ma, n] = x.ma?.length === 1 ? x.ma[0] : [], m = nhap().ma[ma], s = m && nhap().sp[m.sp]; if (!m || !(m.sl > 0) || n !== 1) return []; const t = [`${f1.format(m.sl)} ${m.theo === 'hop' && /túi/i.test(m.ghi || '') ? 'túi' : THEO[m.theo]}`, m.theo !== 'kg' && s?.kg && Math.abs((s[m.theo] || 0) - m.sl) < .01 ? `${f1.format(s.kg)} kg` : ''].filter(Boolean).map(y => `<span>${y}</span>`).join(', '); return [['Trong một thùng', t, t]]; }
   const c = v => v ? f1.format(v) : 'chưa có', g = (v, t) => v == null || !t ? '–' : f0.format(Math.round(v * t));
   return [[`Số ${dvn(x.u)} mỗi thùng`, c(x.thung), c(x.thungS)], ['Giá vốn mỗi thùng', g(x.von, x.thung), g(x.vonS, x.thungS)]];
