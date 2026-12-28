@@ -504,6 +504,7 @@ const LAM = {
   lui: e => xemNgay(cuoiKy(e.dataset.v, T.luiNgay(dauKy(e.dataset.v, ngayTab()), -1))), toi: e => { const x = T.luiNgay(hetKy(e.dataset.v, ngayTab()), 1); if (x <= homNay()) xemNgay(cuoiKy(e.dataset.v, x)); },
   lich: () => moHop('lich', { t: ngayTab().slice(0, 7) }), ctdoi: e => { S.hop.args.n = e.dataset.n; veHop(); }, ctdu: () => { S.hop.args.du = 1; veHop(); }, lichdoi: e => { S.hop.args.t = e.dataset.n; veHop(); },
   chonky: e => { const { v, n } = e.dataset; if (S.tab === 'ban-hang') S.ky = v; dongHop(); xemNgay(v === 'ngay' ? n : cuoiKy(v, n)); }, ngay: e => xemNgay(e.dataset.n),
+  nhacmo: e => denCho('kenh', { kenh: e.dataset.k, cua: e.dataset.c || '' }, e), toinhac: () => $('#nhacsale')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }),
   xemkenh: e => denCho('kenh', { kenh: e.dataset.k, cua: '' }, e),
   chonk: e => { const { k = '', c = '', s = '' } = e.dataset; denCho('kenh', { kenh: k, cua: c, ban: s }, e); },
   quayve: quayVe,
@@ -553,7 +554,7 @@ document.addEventListener('visibilitychange', sangNgay); setInterval(sangNgay, 6
 /* ---------- Khởi động, giữ nguyên chỗ đang xem khi app cập nhật bản mới ---------- */
 const truong = () => S.hop ? Object.fromEntries($$('#bieu [name], #o-cho').map(x => [x.id, x.value])) : null;
 window.claude?.hot?.snapshot?.(() => ({ s: { ngay: S.ngay, ky: S.ky, xep: S.xep, kieu: S.kieu, tuan: S.tuan, tdo: S.tdo, kho: S.kho, kdo: S.kdo, hdv: S.hdv, xemk: S.xemk, xkho: S.xkho, timkho: S.timkho, nkho: S.nkho, kenh: S.kenh, cua: S.cua, ban: S.ban, sp: S.sp, nhom: S.nhom, bgk: S.bgk, bgx: S.bgx, timbg: S.timbg, timgv: S.timgv, lui: S.lui, tim: S.tim, mo: S.mo }, ngu: NGU.ma, hop: S.hop && S.hop.ten !== 'nap' ? S.hop : null, truong: truong() }));
-Object.assign(HOP, DH.BG.HOP); Object.assign(LAM, DH.BG.LAM); Object.assign(DH, { o, doiO: doi, soGo, xuat });
+Object.assign(HOP, DH.BG.HOP, DH.NS.HOP); Object.assign(LAM, DH.BG.LAM, DH.NS.LAM); Object.assign(DH, { o, doiO: doi, soGo, xuat });
 function batDau(d) {
   Object.assign(S, d?.s || {}); if (d?.ngu) NGU.doi(d.ngu); S.tab = location.hash.slice(1) || 'hom-nay'; doiTrang();
   moKho().then(() => { if (d?.hop && HOP[d.hop.ten]) { const cho = setInterval(() => { if (!D.cfg.size && K.loai === 'db') return; clearInterval(cho); try { S.hop = d.hop; veHop(); for (const id in d.truong || {}) { const e = document.getElementById(id); if (e) { e.value = d.truong[id]; if (id === 'o-van') NGU.giu(e); } } } catch { dongHop(); } }, 150); setTimeout(() => clearInterval(cho), 8000); } });
