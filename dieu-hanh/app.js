@@ -86,7 +86,7 @@ function canNgay(ds) {
 }
 
 /* ---------- Trạng thái đang xem ---------- */
-const S = { tab: 'hom-nay', ngay: null, ky: 'ngay', xep: 'ds', kieu: 'ds', tuan: 'mat', tdo: 'sl', kho: null, kdo: 'thung', hdv: '', xemk: '', xkho: '', timkho: '', nkho: '', kenh: '', cua: '', ban: '', sp: '', nhom: '', lui: {}, bgk: '', bgl: '', tim: '', mo: {}, hop: null };
+const S = { tab: 'hom-nay', ngay: null, ky: 'ngay', xep: 'ds', kieu: 'ds', tuan: 'mat', tdo: 'sl', kho: null, kdo: 'thung', hdv: '', xemk: '', xkho: '', timkho: '', nkho: '', kenh: '', cua: '', ban: '', sp: '', nhom: '', lui: {}, bgk: '', tim: '', mo: {}, hop: null };
 const cfg = id => D.cfg.get(id) || null;
 const C = () => tinh('C', () => {
   const h = cfg('hethong') || {}, g = cfg('giavon') || {}, t = cfg('tach') || {};
