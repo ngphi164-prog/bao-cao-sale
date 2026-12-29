@@ -50,7 +50,9 @@ const hoCua = ten => ten.startsWith('Nho mẫu đơn') ? ten.split(',').slice(0,
 const ngayLo = (v, he) => { const n = ngayCua(v, he); if (n) return n; const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2})(?!\d)/.exec(sach(v)); return m ? iso(2000 + +m[3], +m[2], +m[1]) : null; };
 const THANG = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 /* Một dòng lưu: [nhóm, tên, kg, gói, lô, hạn, đầu, nhập, xuất, cuối, nguồn, cờ]. Cờ 1: file để trống số cuối. */
-const DONG = r => ({ nhom: r[0], ten: r[0] === 'Việt quất' ? tenQuat(r[1]) : r[1], kg: r[2], goi: r[3], lo: r[4], han: r[5], dau: r[6], nhap: r[7], xuat: r[8], cuoi: r[9], nguon: r[10], co: r[11], thuc: r[12], ghi: r[13] || '' });
+/* Có file ghi size hồng 2S thành 25 và S thành 5. */
+const tenHong = s => { const m = /persimmon.*size\s*(25|5)\s*(?:\/|$)/i.exec(s); return m ? 'Hồng size ' + (m[1] === '25' ? '2S' : 'S') : s; };
+const DONG = r => ({ nhom: r[0], ten: r[0] === 'Việt quất' ? tenQuat(r[1]) : r[0] === 'Hồng giòn' ? tenHong(r[1]) : r[1], kg: r[2], goi: r[3], lo: r[4], han: r[5], dau: r[6], nhap: r[7], xuat: r[8], cuoi: r[9], nguon: r[10], co: r[11], thuc: r[12], ghi: r[13] || '' });
 /* Có sáng kho giao hàng chỉ điền cột đếm thực tế, còn số xuất và tồn cuối để 0 ở mọi dòng. Khi đó tồn là số đếm, xuất = tồn đầu + nhập − số đếm. */
 const chiDem = (kho, d) => kho === GIAO && d.every(r => !r[8] && !r[9]) && d.some(r => r[12] > 0);
 const dongKho = (kho, d) => { const dem = chiDem(kho, d); return d.map(DONG).map(r => dem ? { ...r, cuoi: r.thuc || 0, xuat: r.dau + r.nhap - (r.thuc || 0), thuc: null, dem: 1, co: 0 } : r); };
