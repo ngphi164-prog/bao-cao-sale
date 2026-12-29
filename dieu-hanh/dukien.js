@@ -1,15 +1,15 @@
 /* Trang Dự kiến: ba bảng và phần ký gửi, cùng bốn tuần, thứ Hai đến Chủ nhật, đơn vị là thùng.
      1. Dự kiến nhập: bạn gõ số thùng từng loại vào ngày hàng về.
      2. Căn cứ theo số lượng bán tuần trước: từng kênh lấy đúng thứ đó của tuần gần nhất đủ sổ.
-     3. Số bạn đặt cho từng kênh: ô trống dùng số của bảng 2.
+     3. Số bạn đặt cho từng kênh: ô trống dùng số của bảng 2. Dòng Tổng cộng các kênh lại, không gồm hàng tặng; gõ thẳng vào Tổng thì tồn tính theo số đó.
    Ký gửi không có số từng ngày trong sổ nên bạn gõ tay, bảng 2 và 3 cùng trừ.
    Tồn cuối ngày = tồn sáng của file kho mới nhất + hàng nhập − số bán, chạy từ ngày của file. Hàng nhập trước ngày đó coi như đã nằm trong file. Ngày đã qua và đã có sổ thì dùng số bán thật.
-   Phần gõ tay nằm ở cfg/dukien: { batDau, nhap: { ngày: { sản phẩm: { loại: thùng } } }, kyGui: { ngày: { sản phẩm: { sale: thùng } } }, ban: { ngày: { sản phẩm: { kênh: thùng } } },
+   Phần gõ tay nằm ở cfg/dukien: { batDau, nhap: { ngày: { sản phẩm: { loại: thùng } } }, kyGui: { ngày: { sản phẩm: { sale: thùng } } }, ban: { ngày: { sản phẩm: { kênh hoặc '#tong': thùng } } },
      loai: { sản phẩm: [{ ten, kg }] }, kenhThem: { sản phẩm: [kênh] }, them: [{ ten, nhom, the, kg, ton, moi, luc }] }. */
 {
 'use strict';
 const { T, S, D, C, cfg, ghi, tin, tinh, esc, ic, sl, ngan, homNay, khoKQ, gopMot, quyThung, khongKho, maKhoa, abc, soTuan, duTuan, khoangTuan, saleCua, tenGoi, THN } = DH;
-const TUAN = 4, TANG = '#tang', GUI = '#gui:', p = t => `<span>${t}</span>`, ngayC = n => THN[T.thuCua(n)] + ' ' + ngan(n), tong = a => a.reduce((x, y) => x + y, 0);
+const TUAN = 4, TANG = '#tang', TONG = '#tong', GUI = '#gui:', p = t => `<span>${t}</span>`, ngayC = n => THN[T.thuCua(n)] + ' ' + ngan(n), tong = a => a.reduce((x, y) => x + y, 0);
 const sth = v => sl(v >= 20 ? Math.round(v) : Math.round(v * 10) / 10), so = v => { const x = DH.soGo(v); return x == null || Number.isNaN(x) ? null : x; }, o_ = v => v == null ? '' : String(v).replace('.', ',');
 /* Sản phẩm chủ lực. the: thẻ chứa nó; dâu có hai loại hộp, thùng khác nhau nên tính tồn riêng nhưng nằm chung một thẻ. */
 const g_ = t => /(\d{3})\s*g/i.exec(t)?.[1], DAU = 'Dâu tây';
@@ -55,14 +55,18 @@ const gonSo = v => v >= 20 ? Math.round(v) : Math.round(v * 10) / 10, guiO = (r,
 
 /* ---------- Kế hoạch từng ngày. b: 2 là theo tuần trước, 3 là số bạn đặt ---------- */
 const laGui = h => h.startsWith(GUI);
-const goc = (r, h, n) => laGui(h) ? guiO(r, h.slice(GUI.length), n) : soNgay(T.luiNgay(tuanMau(), T.thuCua(n)))[r.ten]?.[h] || 0;
-const dat = (r, h, n) => lay(['ban', n, r.ten, h]), that = (r, h, n) => coThat(n) && !laGui(h) ? soNgay(n)[r.ten]?.[h] || 0 : null;
-const ban = (r, h, n, b) => that(r, h, n) ?? (b === 3 ? dat(r, h, n) : null) ?? goc(r, h, n);
+const mauCua = (r, n) => soNgay(T.luiNgay(tuanMau(), T.thuCua(n)))[r.ten] || {}, tongK = m => tong(Object.entries(m).filter(([h]) => h !== TANG && h !== TONG).map(x => x[1]));
+/* Tổng các kênh trực tiếp của một ngày ở bảng 3: ô đã gõ lấy số gõ, ô trống lấy tuần trước. */
+const cong = (r, n) => tongK({ ...mauCua(r, n), ...(kh().ban?.[n]?.[r.ten] || {}) }), coGo = (r, n) => Object.keys(kh().ban?.[n]?.[r.ten] || {}).some(h => h !== TONG && h !== TANG);
+const goc = (r, h, n) => h === TONG ? tongK(mauCua(r, n)) : laGui(h) ? guiO(r, h.slice(GUI.length), n) : mauCua(r, n)[h] || 0;
+const dat = (r, h, n) => lay(['ban', n, r.ten, h]), that = (r, h, n) => coThat(n) && !laGui(h) ? (h === TONG ? tongK(soNgay(n)[r.ten] || {}) : soNgay(n)[r.ten]?.[h] || 0) : null;
+const ban = (r, h, n, b) => that(r, h, n) ?? (b === 3 ? dat(r, h, n) ?? (h === TONG ? cong(r, n) : null) : null) ?? goc(r, h, n);
+const tayTong = (r, n) => !coThat(n) && dat(r, TONG, n) != null, tenH = h => h === TANG ? 'Hàng tặng' : h === TONG ? 'Tổng các kênh' : h;
 const cacKenh = (r, b) => {
-  const m = {}, w = cacTuan(), cong = n => { for (const [h, v] of Object.entries(soNgay(n)[r.ten] || {})) m[h] = (m[h] || 0) + v; };
-  T.chuoiNgay(tuanMau(), T.luiNgay(tuanMau(), 6)).forEach(cong); for (const n of T.chuoiNgay(w[0], T.luiNgay(w[TUAN - 1], 6))) { if (coThat(n)) cong(n); if (b === 3) for (const h in kh().ban?.[n]?.[r.ten] || {}) if (!laGui(h)) m[h] ||= 0; }
+  const m = {}, w = cacTuan(), gop = n => { for (const [h, v] of Object.entries(soNgay(n)[r.ten] || {})) m[h] = (m[h] || 0) + v; };
+  T.chuoiNgay(tuanMau(), T.luiNgay(tuanMau(), 6)).forEach(gop); for (const n of T.chuoiNgay(w[0], T.luiNgay(w[TUAN - 1], 6))) { if (coThat(n)) gop(n); if (b === 3) for (const h in kh().ban?.[n]?.[r.ten] || {}) if (!laGui(h)) m[h] ||= 0; }
   if (b === 3) for (const h of kh().kenhThem?.[r.ten] || []) m[h] ||= 0;
-  return [...Object.keys(m).filter(h => h !== TANG).sort((x, y) => m[y] - m[x] || abc(x, y)), ...(m[TANG] ? [TANG] : []), ...saleGui().map(s => GUI + s)];
+  return [...Object.keys(m).filter(h => h !== TANG && h !== TONG).sort((x, y) => m[y] - m[x] || abc(x, y)), ...(b === 3 ? [TONG] : m[TANG] ? [TANG] : []), ...saleGui().map(s => GUI + s)];
 };
 const nhapNgay = (r, n) => tong(Object.entries(kh().nhap?.[n]?.[r.ten] || {}).map(([l, v]) => v * (kgCua(r, l) || r.kg) / r.kg));
 const kgCua = (r, l) => (kh().loai?.[r.ten] || []).find(x => x.ten === l)?.kg || r.loai.find(x => x.ten === l)?.kg || r.kgLoai[l];
@@ -70,7 +74,7 @@ const kgCua = (r, l) => (kh().loai?.[r.ten] || []).find(x => x.ten === l)?.kg ||
 function chay(r, b) {
   const w = cacTuan(), cuoi = T.luiNgay(w[TUAN - 1], 6), ks = cacKenh(r, b), d = {}; let ton = r.ton, het = null;
   for (const n of T.chuoiNgay(w[0] < r.ngay ? w[0] : r.ngay, cuoi)) {
-    const x = d[n] = { ban: tong(ks.map(h => ban(r, h, n, b))), nhap: nhapNgay(r, n) }; if (n < r.ngay) { if (n === T.luiNgay(r.ngay, -1)) x.ton = r.ton; continue; }
+    const x = d[n] = { ban: tong(ks.filter(h => b !== 3 || h === TONG || laGui(h)).map(h => ban(r, h, n, b))), nhap: nhapNgay(r, n), tay: b === 3 && tayTong(r, n) }; if (n < r.ngay) { if (n === T.luiNgay(r.ngay, -1)) x.ton = r.ton; continue; }
     const con = ton + x.nhap - x.ban; x.thieu = con < -.05 ? -con : 0; x.ton = ton = Math.max(0, con < .05 ? 0 : con); if ((x.thieu || !x.ton) && x.ban > 0 && !het) het = n;
   }
   return { d, het, ks };
@@ -79,8 +83,9 @@ function chay(r, b) {
 /* ---------- Vẽ. data-q là chỗ chỉ có số, khi đang gõ thì thay riêng những chỗ đó ----------
    Mỗi bảng là một khung cuộn: bốn tuần nằm liền nhau theo chiều ngang, tên hàng và hàng ngày tháng đứng yên, bốn khung cuộn ngang cùng nhau.
    Bấm sản phẩm thì xổ ra loại, bấm loại mới xổ ra kênh. Tồn chỉ nằm ở dòng sản phẩm và dòng loại; dòng đang xổ dính dưới hàng ngày tháng nên gõ kênh nào cũng thấy tồn. */
-const q = t => `<span data-q>${t}</span>`, tenK = h => h === TANG ? 'Hàng tặng' : laGui(h) ? `${p('Ký gửi')} <span translate="no">${esc(tenGoi(h.slice(GUI.length)))}</span>` : esc(h);
-const o = (duong, goi, nhan) => { const v = lay(duong); return `<input class="dko${v == null ? '' : ' co'}" inputmode="decimal" autocomplete="off" data-dk='${esc(JSON.stringify(duong)).replace(/'/g, '&#39;')}' value="${o_(v)}" placeholder="${goi}" aria-label="${esc(nhan)}">`; };
+const q = t => `<span data-q>${t}</span>`, tenK = h => h === TANG || h === TONG ? tenH(h) : laGui(h) ? `${p('Ký gửi')} <span translate="no">${esc(tenGoi(h.slice(GUI.length)))}</span>` : esc(h);
+const oTong = (r, n) => o(['ban', n, r.ten, TONG], ban(r, TONG, n, 3) > .04 || coGo(r, n) ? o_(gonSo(cong(r, n))) : '', `${r.ten}, Tổng các kênh, ${ngayC(n)}, số thùng`, ' dkt' + (coGo(r, n) ? ' tinh' : ''));
+const o = (duong, goi, nhan, lop = '') => { const v = lay(duong); return `<input class="dko${v == null ? '' : ' co'}${lop}" inputmode="decimal" autocomplete="off" data-dk='${esc(JSON.stringify(duong)).replace(/'/g, '&#39;')}' value="${o_(v)}" placeholder="${goi}" aria-label="${esc(nhan)}">`; };
 const veTon = x => !x || x.ton == null ? '' : x.thieu ? `<span class="dkton">${p(`thiếu ${sth(x.thieu)}`)}</span>` : `<span class="dkton">${sth(x.ton)}</span>`;
 const veNhap = v => v > .04 ? `<span class="dkve">+${sth(v)}</span>` : '', soO = v => Math.abs(v) > .04 ? sth(v) : '', dam = v => Math.abs(v) > .04 ? `<b>${sth(v)}</b>` : '';
 const cacThe = () => { const m = new Map(); for (const r of hienCo()) m.set(r.the, [...(m.get(r.the) || []), r]); return [...m].sort((a, b) => abc(a[0], b[0])); };
@@ -110,14 +115,14 @@ function bangDoc(b) {
     const bo = cs.filter(c => (kh().loai?.[c.r.ten] || []).some(y => y.ten === c.l) || c.r.them);
     return theDoc(1, the, the, t ? `<b class="dkve">+${sth(t)}</b>` : cauCon(ds), () => luoiDoc(w, cs) + `<div class="dkn2"><button type="button" class="them" data-lam="hop" data-hop="dkloai" data-id="${esc(ds[0].ten)}">${ic('cong')}Thêm loại</button>${bo.map(c => `<button type="button" class="them do" data-lam="dkbo" data-sp="${esc(c.r.ten)}" ${c.r.them && c.r.nhom !== DAU && !(kh().loai?.[c.r.ten] || []).some(y => y.ten === c.l) ? '' : `data-l="${esc(c.l)}"`}>Bỏ ${esc(c.l)}</button>`).join('')}</div>`); }).join('');
   if (b === 'g') return cacThe().map(([the, ds]) => { const cs = ds.flatMap(r => saleGui().map(s => { const g = guiMau()[r.ten]?.[s] || 0; return { ten: `${ds.length > 1 ? esc(gonLoai(r.ten, { ten: 'Dâu' })) + '<br>' : ''}<span translate="no">${esc(tenGoi(s))}</span>`, nhan: `${r.ten}, ký gửi ${tenGoi(s)}`, phu: g > .04 ? p(`sổ ${sth(g)}`) : '', duong: n => ['kyGui', n, r.ten, s], v: n => guiO(r, s, n) }; })), t = tong(cs.map(c => tong(w.map(c.v)))); return theDoc('g', the, the, t ? `<b>${p(`${sth(t)} thùng`)}</b>` : '', () => luoiDoc(w, cs)); }).join('');
-  const loc = b === 3 && S.dksale || '', coKenh = h => !loc || saleCua(h) === loc || h === GUI + loc;
+  const loc = b === 3 && S.dksale || '', coKenh = h => !loc || h === TONG || saleCua(h) === loc || h === GUI + loc;
   const ngayDoc = (r, k) => {
-    const ks2 = cacKenh(r, 2), cu = n => tong(ks2.map(h => goc(r, h, n))), dong = w.map(n => {
+    const ks2 = cacKenh(r, 2), cu = n => tong(ks2.filter(h => h !== TANG).map(h => goc(r, h, n))), dong = w.map(n => {
       const x = k.d[n] || { ban: 0, nhap: 0 }, key = khoa(b, r.ten + '/' + n), mo_ = S.mo[key];
       const kenh = !mo_ ? '' : k.ks.filter(h => coKenh(h) && (b === 3 && !laGui(h) || Math.abs(ban(r, h, n, b)) > .04)).map(h => {
         const t = that(r, h, n), g = goc(r, h, n), dd = dat(r, h, n), ten = `<td class="name">${tenK(h)}${!laGui(h) && saleCua(h) ? `<span class="mo" translate="no">${esc(tenGoi(saleCua(h)))}</span>` : ''}</td>`; if (b === 2) return `<tr class="dkc">${ten}<td data-q>${soO(ban(r, h, n, 2))}</td><td></td></tr>`;
-        return `<tr class="dkc">${ten}<td${t != null || laGui(h) ? ' data-q' : ''}>${laGui(h) ? soO(g) : t != null ? `<b>${soO(t) || '0'}</b>${dd != null ? `<span class="mo">${p(`đặt ${sth(dd)}`)}</span>` : ''}` : o(['ban', n, r.ten, h], g > .04 ? o_(gonSo(g)) : '', `${r.ten}, ${h === TANG ? 'Hàng tặng' : h}, ${ngayC(n)}, số thùng`)}</td><td class="mo_" data-q>${laGui(h) ? '' : soO(g)}</td><td></td></tr>`; }).join('');
-      return `<tr class="dkng${mo_ ? ' dinh2' : ''}${n === homNay() ? ' nay' : ''}"><td class="name"><button type="button" class="dkx" data-lam="mo" data-k="${key}" aria-expanded="${!!mo_}">${ic('phai')}<span>${tenNgay(n)}</span></button></td><td data-q><b>${soO(x.ban) || '0'}</b></td>${b === 3 ? `<td class="mo_" data-q>${sth(cu(n))}</td>` : ''}<td data-q>${veNhap(x.nhap)}${veTon(x)}</td></tr>${kenh}`;
+        return `<tr class="dkc${h === TONG ? ' dktg' : ''}">${ten}<td${t != null || laGui(h) ? ' data-q' : ''}>${laGui(h) ? soO(g) : t != null ? `<b>${soO(t) || '0'}</b>${dd != null ? `<span class="mo">${p(`đặt ${sth(dd)}`)}</span>` : ''}` : h === TONG ? oTong(r, n) : o(['ban', n, r.ten, h], g > .04 ? o_(gonSo(g)) : '', `${r.ten}, ${tenH(h)}, ${ngayC(n)}, số thùng`)}</td><td class="mo_" data-q>${laGui(h) ? '' : soO(g)}</td><td></td></tr>`; }).join('');
+      return `<tr class="dkng${mo_ ? ' dinh2' : ''}${n === homNay() ? ' nay' : ''}"><td class="name"><button type="button" class="dkx" data-lam="mo" data-k="${key}" aria-expanded="${!!mo_}">${ic('phai')}<span>${tenNgay(n)}</span></button></td><td data-q><b${x.tay ? ' class="dktay"' : ''}>${soO(x.ban) || '0'}</b></td>${b === 3 ? `<td class="mo_" data-q>${sth(cu(n))}</td>` : ''}<td data-q>${veNhap(x.nhap)}${veTon(x)}</td></tr>${kenh}`;
     });
     return `<table class="dkb dkn3"><thead><tr><th class="name">Ngày</th><th>${b === 3 ? 'Đặt' : 'Bán'}</th>${b === 3 ? '<th>Tuần trước</th>' : ''}<th>Tồn</th></tr></thead><tbody>${dong.join('')}<tr class="tt"><td class="name">Tổng</td><td data-q><b>${sth(tong(w.map(n => k.d[n]?.ban || 0)))}</b></td>${b === 3 ? `<td class="mo_" data-q>${sth(tong(w.map(cu)))}</td>` : ''}<td></td></tr></tbody></table>${b === 3 ? `<div class="dkn2"><button type="button" class="them" data-lam="hop" data-hop="dkkenh" data-id="${esc(r.ten)}">${ic('cong')}Thêm kênh</button></div>` : ''}`;
   };
@@ -149,15 +154,15 @@ function bangGui() {
 /* Bảng 2 và bảng 3 chung một khung. */
 function bangBan(b) {
   const dong = [], ngayCo = n => coThat(n), loc = b === 3 && S.dksale || '';
-  const gop = (ks, n) => { const x = { ban: 0, nhap: 0, thieu: 0 }; for (const k of ks) { const y = k.d[n]; if (!y) continue; x.ban += y.ban; x.nhap += y.nhap; x.thieu += y.thieu || 0; if (y.ton != null) x.ton = (x.ton || 0) + y.ton; } return x; };
-  const cuNgay = (ds, n) => tong(ds.map(r => tong(cacKenh(r, 2).map(h => goc(r, h, n)))));
-  const dongTong = (ds, ks) => cot((n, c) => { const x = gop(ks, n), cu = b === 3 ? cuNgay(ds, n) : 0; return `<td data-q class="${c}"><b>${soO(x.ban) || '<span class="mo">0</span>'}</b>${b === 3 ? `<span class="mo">${sth(cu)}</span>` : ''}${veNhap(x.nhap)}${veTon(x)}</td>`; }, w => `<td data-q class="tt"><b>${sth(tong(w.map(n => gop(ks, n).ban)))}</b>${b === 3 ? `<span class="mo">${sth(tong(w.map(n => cuNgay(ds, n))))}</span>` : ''}</td>`);
+  const gop = (ks, n) => { const x = { ban: 0, nhap: 0, thieu: 0 }; for (const k of ks) { const y = k.d[n]; if (!y) continue; x.ban += y.ban; x.nhap += y.nhap; x.thieu += y.thieu || 0; x.tay ||= y.tay; if (y.ton != null) x.ton = (x.ton || 0) + y.ton; } return x; };
+  const cuNgay = (ds, n) => tong(ds.map(r => tong(cacKenh(r, 2).filter(h => h !== TANG).map(h => goc(r, h, n)))));
+  const dongTong = (ds, ks) => cot((n, c) => { const x = gop(ks, n), cu = b === 3 ? cuNgay(ds, n) : 0; return `<td data-q class="${c}"><b${x.tay ? ' class="dktay"' : ''}>${soO(x.ban) || '<span class="mo">0</span>'}</b>${b === 3 ? `<span class="mo">${sth(cu)}</span>` : ''}${veNhap(x.nhap)}${veTon(x)}</td>`; }, w => `<td data-q class="tt"><b>${sth(tong(w.map(n => gop(ks, n).ban)))}</b>${b === 3 ? `<span class="mo">${sth(tong(w.map(n => cuNgay(ds, n))))}</span>` : ''}</td>`);
   const kenh = (r, k) => {
     for (const h of k.ks) {
-      if (loc && saleCua(h) !== loc && h !== GUI + loc) continue; if (laGui(h) && !cacTuan().some(m => T.chuoiNgay(m, T.luiNgay(m, 6)).some(n => goc(r, h, n)))) continue;
-      dong.push(`<tr class="dkc"><td class="name">${tenK(h)}${!laGui(h) && saleCua(h) ? `<span class="mo" translate="no">${esc(tenGoi(saleCua(h)))}</span>` : ''}</td>${cot((n, c) => {
+      if (loc && h !== TONG && saleCua(h) !== loc && h !== GUI + loc) continue; if (laGui(h) && !cacTuan().some(m => T.chuoiNgay(m, T.luiNgay(m, 6)).some(n => goc(r, h, n)))) continue;
+      dong.push(`<tr class="dkc${h === TONG ? ' dktg' : ''}"><td class="name">${tenK(h)}${!laGui(h) && saleCua(h) ? `<span class="mo" translate="no">${esc(tenGoi(saleCua(h)))}</span>` : ''}</td>${cot((n, c) => {
         const t = that(r, h, n), g = goc(r, h, n), dd = dat(r, h, n); if (b === 2 || laGui(h)) return `<td data-q class="${c}">${soO(ban(r, h, n, 2))}</td>`;
-        return t != null ? `<td class="${c}" data-q><b>${soO(t) || '0'}</b>${dd != null ? `<span class="mo">${p(`đặt ${sth(dd)}`)}</span>` : `<span class="mo">${sth(g)}</span>`}</td>` : `<td class="${c}">${o(['ban', n, r.ten, h], g > .04 ? o_(gonSo(g)) : '', `${r.ten}, ${h === TANG ? 'Hàng tặng' : h}, ${ngayC(n)}, số thùng`)}<span class="mo" data-q>${dd != null ? sth(g) : ''}</span></td>`;
+        return t != null ? `<td class="${c}" data-q><b>${soO(t) || '0'}</b>${dd != null ? `<span class="mo">${p(`đặt ${sth(dd)}`)}</span>` : `<span class="mo">${sth(g)}</span>`}</td>` : `<td class="${c}">${h === TONG ? oTong(r, n) : o(['ban', n, r.ten, h], g > .04 ? o_(gonSo(g)) : '', `${r.ten}, ${tenH(h)}, ${ngayC(n)}, số thùng`)}<span class="mo" data-q>${dd != null || h === TONG && coGo(r, n) ? sth(g) : ''}</span></td>`;
       }, w => `<td data-q class="tt">${dam(tong(w.map(n => ban(r, h, n, b))))}${b === 3 ? `<span class="mo">${soO(tong(w.map(n => goc(r, h, n))))}</span>` : ''}</td>`)}</tr>`);
     }
     if (b === 3) dong.push(cuoiDong(`<button type="button" class="them" data-lam="hop" data-hop="dkkenh" data-id="${esc(r.ten)}">${ic('cong')}Thêm kênh</button>`));
@@ -167,7 +172,7 @@ function bangBan(b) {
     if (mot) kenh(ds[0], ks[0]); else ds.forEach((r, i) => { const m2 = S.mo[khoa(b, '/' + r.ten)]; dong.push(`<tr class="dkl2${m2 ? ' dinh' : ''}">${nut(b, '/' + r.ten, r.ten, cauCon([r]) + ', ' + cauHet([ks[i]]))}${dongTong([r], [ks[i]])}</tr>`); if (m2) kenh(r, ks[i]); });
   }
   const mau = tuanMau(), ss = [...new Set(C().he.filter(h => h.kenh !== 'Ký gửi').map(h => h.sale).filter(Boolean))].sort((x, y) => abc(tenGoi(x), tenGoi(y))), w0 = cacTuan();
-  return `<section class="cach dkw"><div class="dautm"><h2>${b === 2 ? '2. Căn cứ theo số lượng bán tuần trước' : '3. Số bạn đặt cho từng kênh'}</h2></div><p class="mo nho duoi_">${b === 2 ? p(`Số thùng bán đúng thứ đó của ${soTuan(mau)}, ${khoangTuan(mau)}.`) : p('Số mờ trong ô là số bán tuần trước, gõ đè lên để đặt target. Gõ rồi thì ô tô xanh, số tuần trước chuyển xuống dưới.')} <span class="dkton">${p('Đỏ nền vàng')}</span> ${p('là tồn cuối ngày')}. ${T.chuoiNgay(w0[0], T.luiNgay(w0[TUAN - 1], 6)).some(ngayCo) ? p('Ngày đã có sổ thì hiện số bán thật.') : ''}</p>
+  return `<section class="cach dkw"><div class="dautm"><h2>${b === 2 ? '2. Căn cứ theo số lượng bán tuần trước' : '3. Số bạn đặt cho từng kênh'}</h2></div><p class="mo nho duoi_">${b === 2 ? p(`Số thùng bán đúng thứ đó của ${soTuan(mau)}, ${khoangTuan(mau)}.`) : p('Số mờ trong ô là số bán tuần trước, gõ đè lên để đặt target. Gõ rồi thì ô tô xanh, số tuần trước chuyển xuống dưới.') + ' ' + p('Gõ thẳng vào dòng Tổng thì số hiện đỏ và tồn tính theo số đó, xóa đi thì về lại tổng các kênh.')} <span class="dkton">${p('Đỏ nền vàng')}</span> ${p('là tồn cuối ngày')}. ${T.chuoiNgay(w0[0], T.luiNgay(w0[TUAN - 1], 6)).some(ngayCo) ? p('Ngày đã có sổ thì hiện số bán thật.') : ''}</p>
   ${b === 3 ? `<label class="dkbd"><span>Xem kênh của</span><select class="oc" data-dksale aria-label="Xem kênh của"><option value="">Tất cả sale</option>${ss.map(s => `<option value="${esc(s)}" ${s === loc ? 'selected' : ''} translate="no">${esc(tenGoi(s))}</option>`).join('')}</select></label>` : ''}${bang(b, dong)}</section>`;
 }
 const than = () => (hep() ? chonTuan() : '') + bangNhap() + bangGui() + bangBan(2) + bangBan(3);
@@ -179,7 +184,7 @@ const trang = () => { const nho = hienCo().find(r => r.ten === 'Nho mẫu đơn'
 /* Đang gõ: vẽ lại ở ngoài rồi chép riêng các con số vào trang, ô nhập và con trỏ giữ nguyên. */
 function veKQ() {
   const goc_ = document.querySelector('.dktr')?.parentNode, moi = document.createElement('template'); if (!goc_) return; moi.innerHTML = trang();
-  const chep = (x, y) => { const a = [...x.querySelectorAll('[data-q]')], b = [...y.querySelectorAll('[data-q]')]; if (a.length !== b.length) return false; a.forEach((e, i) => { const m = b[i].innerHTML; if (e._q !== m) { e.innerHTML = m; e._q = m; } }); return true; };
+  const chep = (x, y) => { const a = [...x.querySelectorAll('[data-q]')], b = [...y.querySelectorAll('[data-q]')]; if (a.length !== b.length) return false; a.forEach((e, i) => { const m = b[i].innerHTML; if (e._q !== m) { e.innerHTML = m; e._q = m; } }); const c = [...x.querySelectorAll('.dkt')], d = [...y.querySelectorAll('.dkt')]; c.forEach((e, i) => { if (!d[i]) return; e.placeholder = d[i].placeholder; e.classList.toggle('tinh', d[i].classList.contains('tinh')); }); return true; };
   chep(goc_.querySelector('.bang'), moi.content.querySelector('.bang')); const kh_ = moi.content.querySelectorAll('.dkcu,.dkdoc');
   /* Bảng có thêm hay bớt dòng thì thay cả bảng, trừ bảng đang gõ. */
   goc_.querySelectorAll('.dkcu,.dkdoc').forEach((x, i) => { if (!chep(x, kh_[i]) && !x.contains(document.activeElement)) x.innerHTML = kh_[i].innerHTML; });
@@ -197,7 +202,7 @@ new MutationObserver(() => { if (S.tab === 'du-kien' && hep()) { const d = docum
 
 /* ---------- Xuất Excel: bốn tờ, tổng và tồn là công thức nên sửa số trong file thì tự tính lại ---------- */
 function xuatDk() {
-  const V = (v, s) => ({ v: v ?? null, s }), F = (f, v, s) => ({ v: v ?? null, f, s }), N = '#,##0.#', D_ = { dam: 1, mau: 'FFFFFF', nen: '1D5B3A', xuong: 1, giua: 1 }, SO = { so: N }, DAM = { so: N, dam: 1, nen: 'EAF3E6' }, GO = { so: N, nen: 'D9EED8', dam: 1 }, TON = { so: N, dam: 1, mau: 'B00020', nen: 'FFE566' }, MO = { mau: '5C6F63' }, TIEU = { dam: 1, co: 15 };
+  const V = (v, s) => ({ v: v ?? null, s }), F = (f, v, s) => ({ v: v ?? null, f, s }), N = '#,##0.#', D_ = { dam: 1, mau: 'FFFFFF', nen: '1D5B3A', xuong: 1, giua: 1 }, SO = { so: N }, DAM = { so: N, dam: 1, nen: 'EAF3E6' }, GO = { so: N, nen: 'D9EED8', dam: 1 }, TON = { so: N, dam: 1, mau: 'B00020', nen: 'FFE566' }, MO = { mau: '5C6F63' }, TAY = { so: N, dam: 1, mau: 'B00020', nen: 'EAF3E6' }, TIEU = { dam: 1, co: 15 };
   const w = cacTuan(), ngay = w.flatMap(m => T.chuoiNgay(m, T.luiNgay(m, 6))), H = 4, C0 = 4, cotN = i => T.tenCot(C0 + i + Math.floor(i / 7)), tr = v => v == null ? null : Math.round(v * 10) / 10;
   const hang = (a, f, tuan) => [...a, ...w.flatMap((_, t) => [...ngay.slice(t * 7, t * 7 + 7).map((n, i) => f(n, t * 7 + i)), tuan(t)])], tongT = (r, f, s = DAM) => t => F(`SUM(${cotN(t * 7)}${r}:${cotN(t * 7 + 6)}${r})`, tr(tong(ngay.slice(t * 7, t * 7 + 7).map(f))), s);
   const dau = (ten, ghi, c) => [[V(ten, TIEU)], [V(ghi, MO)], hang([null, null, null, null], (n, i) => i % 7 ? null : V(soTuan(n), { dam: 1 }), () => null), hang(c.map(x => V(x, D_)), n => V(ngayC(n), D_), () => V('Tổng', D_))];
@@ -207,12 +212,12 @@ function xuatDk() {
   const dg = dau('Ký gửi', 'Số thùng gõ tay mỗi ngày. Ô trống là chưa trừ vào tồn.', ['Sản phẩm', 'Loại', 'Sale', 'Kg một thùng']);
   for (const [the, ds] of cacThe()) for (const r of ds) for (const s of saleGui()) { const i = dg.length + 1, x = n => guiO(r, s, n); dg.push(hang([the, r.ten, tenGoi(s), V(r.kg, { so: '0.##' })], n => V(x(n) || null, x(n) ? GO : SO), tongT(i, x))); }
   const banB = b => {
-    const mau = tuanMau(), d = dau(b === 2 ? 'Căn cứ theo số lượng bán tuần trước' : 'Số đặt cho từng kênh', b === 2 ? `Mỗi ngày lấy đúng thứ đó của ${soTuan(mau)} (${khoangTuan(mau)}). Ngày đã có sổ là số bán thật.` : 'Ô xanh là target đã gõ, ô thường là số bán tuần trước. Ngày đã có sổ là số bán thật.', ['Sản phẩm', 'Kênh', 'Sale', 'Tồn đầu']);
+    const mau = tuanMau(), d = dau(b === 2 ? 'Căn cứ theo số lượng bán tuần trước' : 'Số đặt cho từng kênh', b === 2 ? `Mỗi ngày lấy đúng thứ đó của ${soTuan(mau)} (${khoangTuan(mau)}). Ngày đã có sổ là số bán thật.` : 'Ô xanh là target đã gõ, ô thường là số bán tuần trước, tổng đỏ là tổng gõ tay. Ngày đã có sổ là số bán thật.', ['Sản phẩm', 'Kênh', 'Sale', 'Tồn đầu']);
     for (const [, ds] of cacThe()) for (const r of ds) {
-      const k = chay(r, b), a = d.length + 1; for (const h of k.ks) { const i = d.length + 1, x = n => ban(r, h, n, b); d.push(hang([r.ten, h === TANG ? 'Hàng tặng' : laGui(h) ? 'Ký gửi' : h, h === TANG ? null : tenGoi(laGui(h) ? h.slice(GUI.length) : saleCua(h) || '') || null, null], n => V(tr(x(n)) || null, b === 3 && that(r, h, n) == null && dat(r, h, n) != null ? GO : SO), tongT(i, x))); }
+      const k = chay(r, b), a = d.length + 1; let iT = 0; for (const h of k.ks) { const i = d.length + 1, x = n => ban(r, h, n, b); if (h === TONG) { iT = i; d.push(hang([V(r.ten, DAM), V(tenH(h), DAM), V(null, DAM), V(null, DAM)], (n, j) => tayTong(r, n) ? V(tr(x(n)), TAY) : i > a ? F(`SUM(${cotN(j)}${a}:${cotN(j)}${i - 1})`, tr(x(n)), DAM) : V(0, DAM), tongT(i, x))); continue; } d.push(hang([r.ten, h === TANG ? 'Hàng tặng' : laGui(h) ? 'Ký gửi' : h, h === TANG ? null : tenGoi(laGui(h) ? h.slice(GUI.length) : saleCua(h) || '') || null, null], n => V(tr(x(n)) || null, b === 3 && that(r, h, n) == null && dat(r, h, n) != null ? GO : SO), tongT(i, x))); }
       const z = d.length, R = z + 1, bn = n => k.d[n]?.ban || 0, tf = (f, s) => t => { const c = T.tenCot(C0 + t * 8 + 7); return f(c, t, s); };
-      d.push(hang([V(r.ten, DAM), V('Tổng bán', DAM), V(null, DAM), V(null, DAM)], (n, i) => z >= a ? F(`SUM(${cotN(i)}${a}:${cotN(i)}${z})`, tr(bn(n)), DAM) : V(0, DAM), tongT(R, bn)));
-      if (b === 3) { const cu = n => tong(cacKenh(r, 2).map(h => goc(r, h, n))); d.push(hang([r.ten, V('Bán tuần trước', MO), null, null], n => V(tr(cu(n)), { so: N, mau: '5C6F63' }), tongT(R + 1, cu, SO))); }
+      d.push(hang([V(r.ten, DAM), V('Tổng bán', DAM), V(null, DAM), V(null, DAM)], (n, i) => z >= a ? F(iT ? `${cotN(i)}${iT}${z > iT ? `+SUM(${cotN(i)}${iT + 1}:${cotN(i)}${z})` : ''}` : `SUM(${cotN(i)}${a}:${cotN(i)}${z})`, tr(bn(n)), DAM) : V(0, DAM), tongT(R, bn)));
+      if (b === 3) { const cu = n => tong(cacKenh(r, 2).filter(h => h !== TANG).map(h => goc(r, h, n))); d.push(hang([r.ten, V('Bán tuần trước', MO), null, null], n => V(tr(cu(n)), { so: N, mau: '5C6F63' }), tongT(R + 1, cu, SO))); }
       const I = d.length + 1, nh = n => nhapNgay(r, n); d.push(hang([r.ten, 'Hàng nhập', null, null], (n, i) => cho[r.ten] ? F(cho[r.ten].map(([y, f]) => `'${T1}'!${cotN(i)}${y}${Math.abs(f - 1) > 1e-6 ? '*' + Math.round(f * 1e4) / 1e4 : ''}`).join('+'), tr(nh(n)), SO) : V(null, SO), tongT(I, nh, SO)));
       const J = I + 1, co = ngay.findIndex(n => n >= r.ngay), dauT = ngay[0] <= r.ngay ? r.ton : k.d[T.luiNgay(ngay[0], -1)]?.ton ?? r.ton;
       d.push(hang([V(r.ten, TON), V('Tồn cuối ngày', TON), V(null, TON), V(tr(dauT), TON)], (n, i) => co < 0 || i < co ? V(null, TON) : F(`MAX(0,${i === co ? `D${J}` : cotN(i - 1) + J}+${cotN(i)}${I}-${cotN(i)}${R})`, tr(k.d[n].ton), TON), () => V(null, TON)));
