@@ -216,6 +216,35 @@ function bangXuat() {
   }
   return { ten: tenFile(ten), sheets };
 }
+/* Trang Bán hàng, đúng kỳ đang xem (ngày, tuần, tháng) và đơn vị đang chọn. Không có giá vốn, lãi. */
+function bangXuatBan() {
+  const k = kyXem(S.ky, ngayXem()), d = s => NGU.ma === 'en' ? NGU.van(s) : s, tron = v => Math.round(v * 1e6) / 1e6, cu = !!k.gt, a = k.co[0], b = k.co.at(-1), TIEN = '#,##0', PT = '+0%;-0%;0%', nhomT = x => x.nhom === 'Khác' ? 'Hàng khác' : x.nhom;
+  const nua = k.dodang[0], ghi = [d(tenKy(k.kieu, k.n) + '.'), d(`Số liệu ${a === b ? ngan(a) : ngan(a) + '–' + ngan(b)}.`), nua && d(k.co.includes(nua) ? `Sổ ${ngan(nua)} nạp lúc ${gioPhut(D.ngay.get(nua).luc)} nên là số tạm tính, chưa đem so với tuần trước.` : `Chưa gồm ${ngan(nua)} vì chưa hết ngày.`), cu && d('Kỳ trước là ' + k.soVoi + '.'), d('Không gồm ký gửi.')];
+  const o = (v, so, x = {}) => ({ v, s: { ...(so ? { so } : {}), ...x } }), tua = d('Bán hàng') + ' ' + d(k.ten);
+  /* cot: [tên, kiểu ('' chữ, 'sl', 'tien', 'pt'), rộng]; dong: mảng giá trị. Cột pt lấy [cột tử, cột mẫu, trừ 1]. cong: những cột có tổng ở hàng đầu. */
+  const bang = (ten, them, cot, dong, cong = []) => {
+    const D1 = 4 + (cong.length ? 1 : 0), Z = D1 + dong.length - 1, L = i => T.tenCot(i + 1), so = (kieu, v) => kieu === 'tien' ? TIEN : kieu === 'pt' ? '' : kieu === 'sl' && v % 1 ? '#,##0.0' : '#,##0';
+    const chia = (c, r, v) => { const [x, y, tru] = c[3], p = v[y] > 0 ? Math.round(((v[x] || 0) / v[y] - tru) * 100) / 100 : ''; return { v: p, f: `IF(${L(y)}${r}>0,ROUND(${L(x)}${r}/${L(y)}${r}-${tru},2),"")`, s: { so: tru ? PT : '0%' } }; };
+    const hang = (v, r, dam) => cot.map((c, i) => { const x = c[1] === 'pt' ? chia(c, r, v) : !c[1] ? o(v[i] ?? '') : dam && cong.includes(i) ? { v: v[i], f: `SUM(${L(i)}${D1}:${L(i)}${Z})`, s: { so: so(c[1], v[i]) } } : o(v[i] ? tron(v[i]) : null, so(c[1], v[i])); if (dam) x.s = { ...x.s, dam: 1, nen: XANH }; return x; });
+    const tong = cot.map((c, i) => cong.includes(i) ? tron(dong.reduce((s, v) => s + (v[i] || 0), 0)) : i === 0 ? d('Tổng') : null);
+    const bo = c => c[1] === 'pt' && cong.length && !(cong.includes(c[3][0]) && cong.includes(c[3][1]));
+    return { ten: d(ten), dong: [[{ v: tua, s: { dam: 1, co: 14 } }], [{ v: [...ghi, ...them.map(d)].filter(Boolean).join(' '), s: { mau: XAM } }], cot.map(c => ({ v: d(c[0]), s: { dam: 1, xuong: 1, giua: c[1] ? 1 : 0, nen: XANH } })), ...(cong.length ? [hang(tong, 4, 1).map((x, i) => bo(cot[i]) ? o(null, '', { dam: 1, nen: XANH }) : x)] : []), ...dong.map((v, i) => hang(v, D1 + i))], dinh: [cong.length ? 4 : 3, 0], loc: null, cao: { 1: 21, 3: 32 }, rong: cot.map(c => c[2]) };
+  };
+  const luong = S.hdv === 'thung' ? 'Số lượng theo thùng, mặt hàng chưa rõ quy cách giữ đơn vị bán.' + NHO_KG() : 'Số lượng theo đơn vị bán.', q = (x, v) => { const h = heSo(x); return h ? v / h : v; };
+  const mh = k.sl.filter(x => x.ban || x.tang || x.truoc || x.ds).sort((x, y) => y.ds - x.ds || y.ban - x.ban), khac = k.t.ds - mh.reduce((s, x) => s + x.ds, 0);
+  const c1 = [['Nhóm hàng', '', 16], ['Mặt hàng', '', 36], ['Đơn vị', '', 9], ['Số lượng', 'sl', 11], ...(cu ? [['Kỳ trước', 'sl', 11], ['Tăng giảm', 'pt', 9, [3, 4, 1]]] : []), ['Doanh số', 'tien', 15], ['Hàng tặng', 'sl', 10]];
+  const s1 = bang('Mặt hàng', [luong, 'Doanh số tính bằng đồng.'], c1, [...mh.map(x => [d(nhomT(x)), d(x.mat), d(donVi(x)), q(x, x.ban), ...(cu ? [q(x, x.truoc || 0), 0] : []), Math.round(x.ds), q(x, x.tang)]), ...(Math.abs(khac) >= 1 ? [[d('Hàng khác, chiết khấu'), '', '', 0, ...(cu ? [0, 0] : []), Math.round(khac), 0]] : [])], [c1.length - 2]);
+  const kn = k.he.filter(x => x.ds || x.truoc || x.don || x.target).sort((x, y) => y.ds - x.ds || (y.truoc || 0) - (x.truoc || 0)), cot = kn.filter(x => mh.some(y => y.kenh[x.ten])).map(x => x.ten);
+  const s2 = bang('Mặt hàng x kênh', [luong, 'Không gồm hàng tặng.'], [['Mặt hàng', '', 36], ['Đơn vị', '', 9], ['Tổng', 'sl', 11], ...cot.map(h => [h, 'sl', Math.min(15, Math.max(9, h.length + 2))])], mh.filter(x => x.ban).sort((x, y) => q(y, y.ban) - q(x, x.ban)).map(x => [d(x.mat), d(donVi(x)), q(x, x.ban), ...cot.map(h => q(x, x.kenh[h] || 0))]));
+  s2.dong.slice(3).forEach((r, i) => { r[2].f = `SUM(${T.tenCot(4)}${i + 4}:${T.tenCot(3 + cot.length)}${i + 4})`; r[2].s = { ...r[2].s, dam: 1, nen: XANH }; }); s2.dinh = [3, 3];
+  const c3 = [['Kênh', '', 20], ['Sale', '', 16], ['Doanh số', 'tien', 15], ...(cu ? [['Kỳ trước', 'tien', 15], ['Tăng giảm', 'pt', 9, [2, 3, 1]]] : [])], t = c3.length; c3.push(['Target', 'tien', 15], ['Đạt target', 'pt', 9, [2, t, 0]], ['Số đơn', 'sl', 9]);
+  const s3 = bang('Theo kênh', ['Doanh số tính bằng đồng.', `Target tính cho ${k.co.length} ngày có sổ.`], c3, kn.map(x => [d(x.ten), saleCua(x.ten), Math.round(x.ds), ...(cu ? [Math.round(x.truoc || 0), 0] : []), Math.round(x.target || 0), 0, x.don]), c3.map((_, i) => i).filter(i => i > 1 && c3[i][1] !== 'pt'));
+  { const r = s3.dong[3], C_ = i => T.tenCot(i + 1), v = i => `${C_(i)}5:${C_(i)}${s3.dong.length}`; if (k.t.target) r[t + 1] = { v: Math.round(k.t.tinhTarget / k.t.target * 100) / 100, f: `ROUND(SUMIF(${v(t)},">0",${v(2)})/${C_(t)}4,2)`, s: r[t + 1].s }; } // như trên app: chỉ tính doanh số của kênh có target
+  const si = {}; for (const [ngays, j] of [[k.ngays, 0], [k.truoc || [], 1]]) for (const x of ngays) for (const [ten, ds, don] of x.si || []) { const y = si[ten] ||= [0, 0, 0]; y[j] += ds; if (!j) y[2] += don; }
+  const c4 = [['Khách', '', 34], ['Doanh số', 'tien', 15], ...(cu ? [['Kỳ trước', 'tien', 15], ['Tăng giảm', 'pt', 9, [1, 2, 1]]] : []), ['Số đơn', 'sl', 9]], l4 = Object.entries(si).sort(([, x], [, y]) => y[0] - x[0] || y[1] - x[1]).map(([ten, x]) => [ten, Math.round(x[0]), ...(cu ? [Math.round(x[1]), 0] : []), x[2]]);
+  const ten = `${d('Bán hàng')} ${a === b ? '' : (a.slice(0, 7) === b.slice(0, 7) ? +a.slice(8) : ngan(a)) + '-'}${ngan(b)}.xlsx`;
+  return { ten, sheets: [s1, s2, s3, ...(l4.length ? [bang('Khách sỉ', ['Doanh số tính bằng đồng.'], c4, l4, c4.map((_, i) => i).filter(i => i && c4[i][1] !== 'pt'))] : [])] };
+}
 /* Trang Chi tiết sản phẩm, trong mỗi khu vực số lớn đứng trước như trên màn hình. Một sản phẩm: từng kênh rồi từng cửa hàng theo ngày. Mọi sản phẩm hoặc một nhóm hàng: bảng sản phẩm x kênh của cả tuần, từng sản phẩm theo ngày, rồi từng kênh theo ngày. */
 function bangXuatSp() {
   const n = ngayXem(), sp = S.sp, nhom = sp ? '' : S.nhom, kc = khungTuan(n, d => d.ch), k = khungTuan(n), ds = sanPham(k, kc, m => sp ? m === sp : !nhom || nhomSp(m) === nhom), { d, noi, dv, bang, cheo, tenFile, chua, ky, luong, truoc, chuaCo, GHI, KHO } = khungXuat(n, k);
@@ -497,7 +526,7 @@ const LAM = {
   nap: () => $('#chonfile').click(),
   napnot: () => { const a = S.hop.args, x = a.cho.shift(); moHop(...x, a.cho.length ? { ten: 'nap', args: a } : null); },
   hop: e => { if (!$('#tin button')) $('#tin').innerHTML = ''; const d = e.dataset, ve_ = d.ve && S.hop ? { ten: S.hop.ten, args: S.hop.args, ve: S.hop.ve } : null; moHop(d.hop, d.id ? { id: d.id } : d.cho ? { cho: d.cho } : {}, ve_); },
-  donghop: dongHop, vehop: veLai, xuatkenh: () => xuat(bangXuat), xuatsp: () => xuat(bangXuatSp),
+  donghop: dongHop, vehop: veLai, xuatban: () => xuat(bangXuatBan), xuatkenh: () => xuat(bangXuat), xuatsp: () => xuat(bangXuatSp),
   xoahop: () => { const h = HOP[S.hop.ten](S.hop.args || {}); veLai(); h.boXoa(); },
   lui: e => xemNgay(cuoiKy(e.dataset.v, T.luiNgay(dauKy(e.dataset.v, ngayTab()), -1))), toi: e => { const x = T.luiNgay(hetKy(e.dataset.v, ngayTab()), 1); if (x <= homNay()) xemNgay(cuoiKy(e.dataset.v, x)); },
   lich: () => moHop('lich', { t: ngayTab().slice(0, 7) }), ctdoi: e => { S.hop.args.n = e.dataset.n; veHop(); }, ctdu: () => { S.hop.args.du = 1; veHop(); }, lichdoi: e => { S.hop.args.t = e.dataset.n; veHop(); },
