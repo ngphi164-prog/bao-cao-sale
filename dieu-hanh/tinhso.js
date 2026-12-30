@@ -370,6 +370,8 @@ function gopKy(ngays, C) {
 const quyPhan = (o, sl, kg) => o.w ? [kg / o.w, kg] : [sl, o.dv === 'kg' ? sl : nang(o.mat) ? sl * nang(o.mat) : kg];
 /* 1 nếu nơi nhận thứ c của bản ngày d ở miền Bắc. cu là vùng theo tên ở những ngày khác, dùng cho ngày nạp từ bản app chưa ghi vùng. */
 const laBac = (d, c, ht, cu = {}) => d.ch.V ? +(d.ch.V[c] === '1') : cu[ht + '|' + d.ch.T[c]] || 0;
+/* Số bán để tính doanh số: bỏ hẳn ký gửi, vì ký gửi có app riêng. gopKy chỉ còn dùng cho sức bán của tồn kho và cho bảng cửa hàng. */
+const gopBan = (ngays, C) => gopKy(ngays, C).filter(o => o.kenh !== 'Ký gửi');
 /* Từng cửa hàng trong một bản ngày; g là gopKy([d]) của đúng ngày đó, nên cộng các cửa hàng lại bằng số của kênh. */
 function cuaHang(d, g, cu) {
   const m = new Map(g.map(o => [[o.ht, o.hang, o.dvt, +o.tang].join('|'), o]));
@@ -420,19 +422,19 @@ function theoNhom(g, truoc) {
 function theoNguon(ngays, g, ngaysTruoc, C, thang, nd, khoa) {
   const ra = {}, k = khoa === 'sale' ? C.sale : h => h;
   const lay = t => ra[t] ||= { ten: t, ds: 0, tinhTarget: 0, target: 0, truoc: ngaysTruoc ? 0 : null, net: 0, von: 0, netVon: 0, don: 0, diem: 0, bac: 0, cl: 0, tang: 0, he: [] };
-  for (const h of C.he) { const x = lay(k(h.ten)); x.target += C.target(h.ten, thang) * nd / 7; if (!x.he.includes(h.ten)) x.he.push(h.ten); }
+  for (const h of C.he) { if (C.kyGui(h.ten)) continue; const x = lay(k(h.ten)); x.target += C.target(h.ten, thang) * nd / 7; if (!x.he.includes(h.ten)) x.he.push(h.ten); }
   for (const o of g) {
+    if (o.kenh === 'Ký gửi') continue;
     const x = lay(k(o.ht)); x.ds += o.ds; x.net += o.net; if (C.target(o.ht, thang)) x.tinhTarget += o.ds;
     if (o.coVon) { x.von += o.von; x.netVon += o.netVon; if (o.tang) x.tang += o.von; }
     if (o.nhom === 'Nho mẫu đơn' || o.nhom === 'Dâu tây') x.cl += o.ds;
     if (!x.he.includes(o.ht)) x.he.push(o.ht);
   }
-  for (const d of ngays) { for (const h in d.don) lay(k(h)).don += d.don[h]; for (const h in d.diem) { const x = lay(k(h)); x.diem = Math.max(x.diem, d.diem[h]); } for (const h in d.bac) lay(k(h)).bac += d.bac[h]; }
-  if (ngaysTruoc) for (const d of ngaysTruoc) for (const r of d.r) { const h = d.T[r[0]]; if (khoa !== 'sale' || C.target(h, thang)) lay(k(h)).truoc += r[6]; }
+  for (const d of ngays) { for (const h in d.don) if (!C.kyGui(h)) lay(k(h)).don += d.don[h]; for (const h in d.diem) if (!C.kyGui(h)) { const x = lay(k(h)); x.diem = Math.max(x.diem, d.diem[h]); } for (const h in d.bac) if (!C.kyGui(h)) lay(k(h)).bac += d.bac[h]; }
+  if (ngaysTruoc) for (const d of ngaysTruoc) for (const r of d.r) { const h = d.T[r[0]]; if (!C.kyGui(h) && (khoa !== 'sale' || C.target(h, thang))) lay(k(h)).truoc += r[6]; }
   for (const x of Object.values(ra)) {
     x.lai = x.netVon - x.von; x.laiPct = x.netVon > 0 ? x.lai / x.netVon : null; x.phuVon = x.net ? x.netVon / x.net : null;
     x.dat = x.target ? x.tinhTarget / x.target : null; x.ss = x.truoc ? (khoa === 'sale' ? x.tinhTarget : x.ds) / x.truoc - 1 : null;
-    x.kyGui = x.he.length > 0 && x.he.every(C.kyGui);
   }
   return Object.values(ra);
 }
@@ -626,11 +628,11 @@ function canhBao({ ngays, den, homNay, C, ton, lo, loi, giaban, ng, han = [] }) 
 
   const g7 = den ? cua(luiNgay(den, -6), den) : [], d7 = denDu ? cuaDu(luiNgay(denDu, -6), denDu) : [], t7 = denDu ? cuaDu(luiNgay(denDu, -13), luiNgay(denDu, -7)) : [];
   if (g7.length) {
-    const G = gopKy(g7, C), tu = g7.length === 1 ? 'ngày ' + ngan(den) : 'trong 7 ngày đến ' + ngan(den);
+    const G = gopBan(g7, C), tu = g7.length === 1 ? 'ngày ' + ngan(den) : 'trong 7 ngày đến ' + ngan(den);
     // mặt hàng sụt mạnh: so cùng những ngày trong tuần có đủ sổ ở cả hai tuần
     const cap = d7.filter(d => t7.some(t => t.ngay === luiNgay(d.ngay, -7)));
     if (cap.length) {
-      const a = soLuong(gopKy(cap, C), gopKy(t7.filter(t => cap.some(d => luiNgay(d.ngay, -7) === t.ngay)), C), C), n = cap.length;
+      const a = soLuong(gopBan(cap, C), gopBan(t7.filter(t => cap.some(d => luiNgay(d.ngay, -7) === t.ngay)), C), C), n = cap.length;
       for (const x of a) {
         if (!(x.truoc > 0)) continue;
         const mat = 1 - x.ban / x.truoc, gia = x.ban ? x.ds / x.ban : 0, tien = gia ? (x.truoc - x.ban) * gia : 0;
@@ -650,7 +652,7 @@ function canhBao({ ngays, den, homNay, C, ton, lo, loi, giaban, ng, han = [] }) 
     for (const x of hangTang(G)) if (x.von >= (ng.tang || 5e6)) { const [k, v] = Object.entries(x.hang).sort((a, b) => b[1] - a[1])[0], [mat, dv] = k.split('|');
       them({ khoa: 'tang-' + x.ht, loai: 'lai', muc: 'vang', tien: x.von, ten: x.ht + ' nhận hàng 0đ trị giá vốn ' + tienGon(x.von), ct: 'Nhiều nhất: ' + so1(v) + ' ' + dv.toLowerCase() + ' ' + mat + ', ' + tu + '. Bằng ' + (x.ds > 0 ? so1(x.von / x.ds * 100) + '% doanh số kênh này.' : 'toàn bộ, vì kênh chưa có doanh số.'), ht: x.ht, hang: mat, viec: 'Kiểm tra chương trình tặng hàng ở ' + x.ht }); }
     // hàng trả, bù
-    const tra = {}; for (const d of g7) for (const [ht, hang, sl, tien, , dg] of d.am || []) { const x = tra[ht + '|' + hang] ||= { ht, hang, sl: 0, tien: 0, dg }; x.sl += sl; x.tien += tien; }
+    const tra = {}; for (const d of g7) for (const [ht, hang, sl, tien, , dg] of d.am || []) { if (C.kyGui(ht)) continue; const x = tra[ht + '|' + hang] ||= { ht, hang, sl: 0, tien: 0, dg }; x.sl += sl; x.tien += tien; }
     for (const x of Object.values(tra)) if (x.tien <= -1e6) them({ khoa: 'tra-' + x.ht + x.hang, loai: 'chat', muc: x.tien <= -1e7 ? 'do' : 'vang', tien: -x.tien, ten: x.ht + ' trả hàng hoặc giảm trừ ' + tienGon(-x.tien) + ': ' + gonTen(x.hang), ct: (x.dg ? 'Trong sổ ghi “' + x.dg + '”. ' : '') + 'Kiểm tra có phải do chất lượng hàng không.', ht: x.ht, hang: gonTen(x.hang), viec: 'Hỏi ' + x.ht + ' lý do trả ' + gonTen(x.hang) });
     // thiếu giá vốn
     const tv = thieuVon(G).filter(x => x.ds > 5e6);
@@ -664,7 +666,7 @@ function canhBao({ ngays, den, homNay, C, ton, lo, loi, giaban, ng, han = [] }) 
 
   // kênh và khách ngừng đặt
   if (den) {
-    const lai_ = new Set(), laiSi = new Set(); for (const d of giua) { for (const o of gopKy([d], C)) if (!o.tang && o.slq > 0) lai_.add(o.ht + '|' + o.mat + '|' + o.dvq); for (const [ten] of d.si || []) laiSi.add(ten); }
+    const lai_ = new Set(), laiSi = new Set(); for (const d of giua) { for (const o of gopBan([d], C)) if (!o.tang && o.slq > 0) lai_.add(o.ht + '|' + o.mat + '|' + o.dvq); for (const [ten] of d.si || []) laiSi.add(ten); }
     for (const x of ngungDat(du, denDu, C)) if (!lai_.has(x.ht + '|' + x.mat + '|' + x.dv)) { const nhip = Math.max(1, x.nhip), tuan = x.dsLan * 7 / nhip; them({ khoa: 'ngung-' + x.ht + '-' + x.mat, loai: 'ban', muc: tuan >= 2e7 ? 'do' : 'vang', tien: tuan, ten: x.ht + ' ngừng đặt ' + x.mat, ct: 'Trước đây ' + (nhip < 1.3 ? 'ngày nào cũng đặt' : 'khoảng ' + so0(nhip) + ' ngày đặt một lần') + ', mỗi lần ' + so0(x.tbLan) + ' ' + x.dv.toLowerCase() + '. Lần cuối ' + ngan(x.cuoi) + ', mất khoảng ' + tienGon(tuan) + ' mỗi tuần.', ht: x.ht, hang: x.mat, viec: 'Hỏi lại đơn ' + x.mat + ' ở ' + x.ht }); }
     for (const x of siNgung(du, denDu)) if (!laiSi.has(x.ten)) { const nhip = Math.max(1, x.nhip), tuan = x.ds / x.lan * 7 / nhip; them({ khoa: 'si-' + x.ten, loai: 'ban', muc: tuan >= 5e7 ? 'do' : 'vang', tien: tuan, ten: 'Khách sỉ ' + x.ten + ' lâu chưa đặt lại', ct: 'Lần cuối ' + ngan(x.cuoi) + ', trước đây khoảng ' + so0(nhip) + ' ngày một lần, mỗi lần ' + tienGon(x.ds / x.lan) + '.', ht: C.macDinh, viec: 'Gọi lại khách sỉ ' + x.ten }); }
     const cu = ngays.filter(d => d.tam && d.ngay < homNay && cachNgay(d.ngay, homNay) < 14).map(d => d.ngay).sort();
@@ -690,8 +692,8 @@ function goiY(cb, viec, toiDa = 3) {
 
 /* Nhịp tuần của ngày n so với target tuần; target theo tháng của ngày cuối tuần, như báo cáo tuần. */
 function nhipTuan(ngays, n, C) {
-  const dau = dauTuan(n), cuoi = luiNgay(dau, 6), thang = cuoi.slice(0, 7), target = C.he.reduce((a, h) => a + C.target(h.ten, thang), 0);
-  const ngay = chuoiNgay(dau, cuoi).map(k => { const d = ngays.find(x => x.ngay === k); return { ngay: k, ds: d ? d.r.reduce((a, r) => a + (C.target(d.T[r[0]], thang) ? r[6] : 0), 0) : null, dodang: d ? !!d.dodang : false }; });
+  const dau = dauTuan(n), cuoi = luiNgay(dau, 6), thang = cuoi.slice(0, 7), target = C.he.reduce((a, h) => a + (C.kyGui(h.ten) ? 0 : C.target(h.ten, thang)), 0);
+  const ngay = chuoiNgay(dau, cuoi).map(k => { const d = ngays.find(x => x.ngay === k); return { ngay: k, ds: d ? d.r.reduce((a, r) => a + (!C.kyGui(d.T[r[0]]) && C.target(d.T[r[0]], thang) ? r[6] : 0), 0) : null, dodang: d ? !!d.dodang : false }; });
   const cong_ = a => a.reduce((t, x) => t + x.ds, 0), co = ngay.filter(x => x.ds !== null), du = co.some(x => !x.dodang) ? co.filter(x => !x.dodang) : co, luyDu = cong_(du);
   /* luy: đã bán, kể cả ngày đang dở. dat, chuan, duBao: chỉ tính trên những ngày đã đủ sổ. */
   return { dau, cuoi, thang, target, ngay, luy: cong_(co), so: du.length, dodang: co.length > du.length, dat: target ? luyDu / target : null, chuan: du.length / 7, duBao: target && du.length ? luyDu / du.length * 7 / target : null };
@@ -704,7 +706,7 @@ function chotKyGui(tu, soNgay, lich) {
   return ra;
 }
 
-const TinhSo = { docXlsx, ghiXlsx, tenCot, docSo, gopNgay, dungCfg, gopKy, cuaHang, tenCuaHang, khoaTen, gomTuan, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
+const TinhSo = { docXlsx, ghiXlsx, tenCot, docSo, gopNgay, dungCfg, gopKy, gopBan, cuaHang, tenCuaHang, khoaTen, gomTuan, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
   heThong, vungCua, laBac, nhomCua, laHang, nang, gonTen, so, sach, iso, ngayCua, luiNgay, cachNgay, thuCua, dauTuan, chuoiNgay, tron, NHOM: [...new Set(NHOM.map(x => x[1]))] };
 if (typeof module !== 'undefined' && module.exports) module.exports = TinhSo; else g.TinhSo = TinhSo;
 })(typeof self !== 'undefined' ? self : this);

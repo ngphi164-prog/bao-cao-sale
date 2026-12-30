@@ -177,7 +177,7 @@ function bangDoi(ds, h) {
 
 /* ---------- 6. Trang Giá vốn ---------- */
 const nhap = () => cfg('gianhap') || { sp: {}, ma: {} }, tenSp = t => T.tenMa(t).replace(/ (tq|nzl)$/i, x => x.toUpperCase()), hoaDau = s => s.length < 4 && s !== 'MỸ' && s !== 'ÚC' ? s : s.toLowerCase().replace(/(^|\s)\p{L}/gu, x => x.toUpperCase());
-const g28 = () => tinh('bg28', () => { const n = moiNhat(); if (!n) return []; const tu = T.luiNgay(n, -27); return T.gopKy(tatCa().filter(d => d.ngay >= tu && d.ngay <= n), C()).filter(o => T.laHang(o.mat)); });
+const g28 = () => tinh('bg28', () => { const n = moiNhat(); if (!n) return []; const tu = T.luiNgay(n, -27); return T.gopBan(tatCa().filter(d => d.ngay >= tu && d.ngay <= n), C()).filter(o => T.laHang(o.mat)); });
 /* Chữ dùng để ghép tên hàng trong sổ với mã giá vốn: phải trùng loại, số trái, trọng lượng, và không trái xuất xứ. */
 const XX = [['han', /\bhan\b|\bhq\b|\bkr\b/], ['my', /\bmy\b/], ['uc', /\buc\b/], ['chile', /\bchile\b/], ['trung', /trung\b/], ['canada', /\bcanada\b/], ['nam phi', /\bnam phi\b/], ['ba lan', /\bba ?lan\b/], ['nzl', /\bnzl\b|\bnewzealand\b|\bnew zealand\b/]];
 const gonSo = s => khongDau(s).replace(/(\d)[.,](\d)/g, '$1_$2').replace(/(\d)\s*(?:gr|gram)\b/g, '$1g').replace(/(\d)\s+(kg|g|trai)\b/g, '$1$2').replace(/[^a-z0-9_]+/g, ' ').trim(), xuatXu = s => XX.filter(([, r]) => r.test(khongDau(s))).map(x => x[0]);

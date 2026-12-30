@@ -61,13 +61,11 @@ function chiTiet(a) {
   let ten, dv = ds_ ? '' : 'kg', hop, tri = o => ds_ ? o.ds : o.tang || !T.laHang(o.mat) ? 0 : o.kgq, chia = null, nhanChia = '', phu = [], he = 1;
   if (a.l === 'sp') {
     const x = k.sl.find(y => y.k === a.k); ten = x?.mat || a.k.split('|')[0]; dv = ds_ ? '' : (x?.dv || a.k.split('|')[1]).toLowerCase();
-    hop = o => o.mat + '|' + o.dvq === a.k && (a.h ? o.ht === a.h : o.kenh !== 'Ký gửi'); he = a.u && x && !ds_ ? heSo(x) || 1 : 1; if (he !== 1) dv = 'thùng'; tri = o => ds_ ? o.ds : o.tang ? 0 : o.slq / he;
+    hop = o => o.mat + '|' + o.dvq === a.k && (!a.h || o.ht === a.h); he = a.u && x && !ds_ ? heSo(x) || 1 : 1; if (he !== 1) dv = 'thùng'; tri = o => ds_ ? o.ds : o.tang ? 0 : o.slq / he;
     if (!a.h) { chia = o => o.ht; nhanChia = 'Theo kênh'; }
     const g = k.g.filter(hop), tang = g.reduce((s, o) => s + (o.tang ? o.slq : 0), 0), ds = g.reduce((s, o) => s + o.ds, 0); if (tang) phu.push(`Tặng 0đ ${sl(tang / he)} ${esc(he !== 1 ? 'thùng' : (x?.dv || '').toLowerCase())}.`); if (ds && !ds_) phu.push(`Doanh số ${tien(ds)}.`);
   } else if (a.l === 'ng') {
-    ten = a.k || 'Tổng'; const kg = a.theo === 'kenh' && C().kyGui(a.k); hop = o => a.theo === 'kenh' ? o.ht === a.k && (kg || o.kenh !== 'Ký gửi') : o.kenh !== 'Ký gửi' && (!a.theo || (C().sale(o.ht) || 'Chưa phân công') === a.k);
-    /* Bảng sale ở trang Hiệu quả có dòng riêng cho sale ký gửi. */
-    if (a.theo === 'sale' && !k.g.some(hop)) hop = o => C().sale(o.ht) === a.k;
+    ten = a.k || 'Tổng'; hop = o => !a.theo || (a.theo === 'kenh' ? o.ht : C().sale(o.ht) || 'Chưa phân công') === a.k;
     chia = o => T.laHang(o.mat) ? o.mat : 'Hàng khác, chiết khấu'; nhanChia = 'Theo mặt hàng';
   } else ten = a.k;
   const cong_ = g => g.reduce((s, o) => s + (hop(o) ? tri(o) : 0), 0);
@@ -351,7 +349,7 @@ function vanBaoCao(n) {
   ra.push('', '4. Lưu ý'); ra.push(...(ly.length ? ly.map(x => '- ' + x.ten + '. ' + x.ct) : ['Không có hàng bán dưới giá vốn hay tặng nhiều.']));
   const mai = T.luiNgay(homNay(), 1), vi = viecMo().filter(v => v.han && v.han <= mai), gy = T.goiY(cb, [...D.viec.values()], Math.max(0, 3 - vi.length));
   ra.push('', '5. Việc cần làm tiếp'); const v5 = [...vi.map(v => (v.ai ? v.ai + ': ' : '') + v.ten), ...gy.map(x => (x.sale ? x.sale + ': ' : '') + x.viec)].slice(0, 3); ra.push(...(v5.length ? v5.map(x => '- ' + x) : ['Không có việc gấp.']));
-  ra.push('', 'Tham khảo: ' + (t.target ? 'đạt ' + pt(t.tinhTarget / t.target) + ' target ngày, ' : '') + 'doanh số ' + tien(t.ds) + (t.netVon > 0 ? ', lãi gộp ước tính ' + pt((t.netVon - t.von) / t.netVon) + (t.netVon / t.net < .8 ? ' (trên ' + pt(t.netVon / t.net) + ' doanh số có giá vốn)' : '') : '') + '.' + (t.kyGui ? ' Ký gửi đối soát ' + tien(t.kyGui) + ', không tính vào số trên.' : ''));
+  ra.push('', 'Tham khảo: ' + (t.target ? 'đạt ' + pt(t.tinhTarget / t.target) + ' target ngày, ' : '') + 'doanh số ' + tien(t.ds) + (t.netVon > 0 ? ', lãi gộp ước tính ' + pt((t.netVon - t.von) / t.netVon) + (t.netVon / t.net < .8 ? ' (trên ' + pt(t.netVon / t.net) + ' doanh số có giá vốn)' : '') : '') + '.');
   return ra.join('\n');
 }
 const kenhTop2 = x => Object.entries(x.kenh).filter(([h, v]) => v > 0 && !C().kyGui(h)).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([h, v]) => h + ' ' + sl(v)).join(', ');
@@ -359,7 +357,7 @@ function vanSale(s) {
   const hn = homNay(), kenh = C().he.filter(h => h.sale === s).map(h => h.ten), vi = viecMo().filter(v => v.ai && khongDau(s).includes(khongDau(v.ai)) || v.ht && kenh.includes(v.ht) && !v.ai), da = new Set(vi.map(v => v.khoa)), cb = canh().filter(x => x.sale === s && x.muc !== 'xanh' && !da.has(x.khoa)).slice(0, 5), ra = ['Gửi ' + s + ', việc cần xem ngày ' + ngan(hn) + ':', ''];
   let i = 0; for (const v of vi.slice(0, 6)) ra.push(++i + '. ' + v.ten + (v.han ? ' (hạn ' + ngan(v.han) + ')' : '')); for (const x of cb) ra.push(++i + '. ' + x.viec + '. ' + x.ct);
   if (!i) ra.push('Hôm nay chưa có việc nào cần xử lý riêng.');
-  const n = moiNhat(); if (n) { const k = kyXem('tuan', n), g = k.g.filter(o => !o.tang && kenh.includes(o.ht) && T.laHang(o.mat)), m = T.soLuong(g, null, C()).slice(0, 4).sort((a, b) => (b.ban || b.kyGui) - (a.ban || a.kyGui)); if (m.length) ra.push('', 'Hàng bán nhiều nhất tuần này ở các kênh của ' + s + ': ' + m.map(x => x.mat + ' ' + sl(x.ban || x.kyGui) + ' ' + x.dv.toLowerCase()).join(', ') + '.'); }
+  const n = moiNhat(); if (n) { const k = kyXem('tuan', n), g = k.g.filter(o => !o.tang && kenh.includes(o.ht) && T.laHang(o.mat)), m = T.soLuong(g, null, C()).slice(0, 4).sort((a, b) => b.ban - a.ban); if (m.length) ra.push('', 'Hàng bán nhiều nhất tuần này ở các kênh của ' + s + ': ' + m.map(x => x.mat + ' ' + sl(x.ban) + ' ' + x.dv.toLowerCase()).join(', ') + '.'); }
   if (i) ra.push('', 'Có gì vướng thì báo lại sớm để cùng xử lý.');
   return ra.join('\n');
 }
