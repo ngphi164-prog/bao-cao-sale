@@ -8,7 +8,7 @@
      loai: { sản phẩm: [{ ten, kg }] }, kenhThem: { sản phẩm: [kênh] }, them: [{ ten, nhom, the, kg, ton, moi, luc }] }. */
 {
 'use strict';
-const { T, S, D, C, cfg, ghi, tin, tinh, esc, ic, sl, ngan, homNay, khoKQ, gopMot, quyThung, khongKho, maKhoa, abc, soTuan, duTuan, khoangTuan, saleCua, tenGoi, THN } = DH;
+const { T, S, D, C, cfg, ghi, tin, tinh, esc, ic, sl, ngan, homNay, khoKQ, kyGuiKho, gopMot, quyThung, khongKho, maKhoa, abc, soTuan, duTuan, khoangTuan, saleCua, tenGoi, THN } = DH;
 const TUAN = 4, TANG = '#tang', TONG = '#tong', GUI = '#gui:', p = t => `<span>${t}</span>`, ngayC = n => THN[T.thuCua(n)] + ' ' + ngan(n), tong = a => a.reduce((x, y) => x + y, 0);
 const sth = v => sl(v >= 20 ? Math.round(v) : Math.round(v * 10) / 10), so = v => { const x = DH.soGo(v); return x == null || Number.isNaN(x) ? null : x; }, o_ = v => v == null ? '' : String(v).replace('.', ',');
 /* Sản phẩm chủ lực. the: thẻ chứa nó; dâu có hai loại hộp, thùng khác nhau nên tính tồn riêng nhưng nằm chung một thẻ. */
@@ -48,9 +48,11 @@ const sanPham = () => tinh('dksp', () => {
 });
 /* Số bán của một ngày trong sổ, theo kênh, quy ra thùng. Hàng tặng để riêng một dòng, ký gửi không lấy. */
 const soNgay = n => tinh('dkn' + n, () => { const m = {}; if (D.ngay.has(n)) for (const r of sanPham()) { const x = m[r.ten] = {}; for (const o of gopMot(n)) if (o.kenh !== 'Ký gửi' && r.la(o)) { const h = o.tang ? TANG : o.ht; x[h] = (x[h] || 0) + o.kgq / r.kg; } } return m; });
-/* Ký gửi ghi sổ theo kỳ đối soát, nên chỉ có bình quân mỗi ngày của 28 ngày gần nhất để tham khảo. */
+/* Ký gửi ghi sổ dồn theo kỳ đối soát, nên số tham khảo là kho xuất trừ số bán trực tiếp và khách sỉ, bình quân mỗi ngày của tối đa 7 ngày gần nhất có đủ cả file kho và sổ. Chỉ có tổng, không tách được từng bạn. */
 const saleGui = () => tinh('dksg', () => [...new Set(C().he.filter(h => h.kenh === 'Ký gửi').map(h => h.sale).filter(Boolean))].sort((a, b) => abc(tenGoi(a), tenGoi(b))));
-const guiMau = () => tinh('dkg', () => { const m = {}, c = T.luiNgay(homNay(), -1); for (const n of T.chuoiNgay(T.luiNgay(c, -27), c)) if (D.ngay.has(n)) for (const o of gopMot(n)) if (o.kenh === 'Ký gửi' && !o.tang) for (const r of sanPham()) if (r.la(o)) { const x = m[r.ten] ||= {}, s = saleCua(o.ht); x[s] = (x[s] || 0) + o.kgq / r.kg / 28; } return m; });
+const khoGui = () => tinh('dkkg', () => { const c = khoKQ().coGiao; for (let i = c.length - 1; i >= 0; i--) { const g = kyGuiKho(c[i]); if (g) return g; } return null; });
+const guiMau = r => { const g = khoGui(), z = r.nhom === DAU ? g?.dau[g_(r.ten)] : r.them ? null : g?.ds.find(x => x.nhom === r.nhom); return z ? Math.max(0, z.sl * (r.nhom === DAU ? +g_(r.ten) / 1000 : 1) / r.kg / g.so) : 0; };
+const cauGui = ds => { const v = tong(ds.map(guiMau)); return v > .04 ? p(`theo kho xuất khoảng ${sth(v)} mỗi ngày`) : ''; };
 const gonSo = v => v >= 20 ? Math.round(v) : Math.round(v * 10) / 10, guiO = (r, s, n) => kh().kyGui?.[n]?.[r.ten]?.[s] || 0;
 
 /* ---------- Kế hoạch từng ngày. b: 2 là theo tuần trước, 3 là số bạn đặt ---------- */
@@ -114,7 +116,7 @@ function bangDoc(b) {
   if (b === 1) return cacThe().map(([the, ds]) => { const x = (r, l, n) => kh().nhap?.[n]?.[r.ten]?.[l] || 0, cs = ds.flatMap(r => loaiCua(r).map(l => ({ r, l, ten: esc(gonLoai(l, r)), nhan: l + ', nhập', phu: p(`còn ${sth(r.nhom === DAU ? r.ton : tong(r.loai.filter(y => y.ten === l).map(y => y.thung)))}`), duong: n => ['nhap', n, r.ten, l], v: n => x(r, l, n) }))), t = tong(cs.map(c => tong(w.map(c.v))));
     const bo = cs.filter(c => (kh().loai?.[c.r.ten] || []).some(y => y.ten === c.l) || c.r.them);
     return theDoc(1, the, the, t ? `<b class="dkve">+${sth(t)}</b>` : cauCon(ds), () => luoiDoc(w, cs) + `<div class="dkn2"><button type="button" class="them" data-lam="hop" data-hop="dkloai" data-id="${esc(ds[0].ten)}">${ic('cong')}Thêm loại</button>${bo.map(c => `<button type="button" class="them do" data-lam="dkbo" data-sp="${esc(c.r.ten)}" ${c.r.them && c.r.nhom !== DAU && !(kh().loai?.[c.r.ten] || []).some(y => y.ten === c.l) ? '' : `data-l="${esc(c.l)}"`}>Bỏ ${esc(c.l)}</button>`).join('')}</div>`); }).join('');
-  if (b === 'g') return cacThe().map(([the, ds]) => { const cs = ds.flatMap(r => saleGui().map(s => { const g = guiMau()[r.ten]?.[s] || 0; return { ten: `${ds.length > 1 ? esc(gonLoai(r.ten, { ten: 'Dâu' })) + '<br>' : ''}<span translate="no">${esc(tenGoi(s))}</span>`, nhan: `${r.ten}, ký gửi ${tenGoi(s)}`, phu: g > .04 ? p(`sổ ${sth(g)}`) : '', duong: n => ['kyGui', n, r.ten, s], v: n => guiO(r, s, n) }; })), t = tong(cs.map(c => tong(w.map(c.v)))); return theDoc('g', the, the, t ? `<b>${p(`${sth(t)} thùng`)}</b>` : '', () => luoiDoc(w, cs)); }).join('');
+  if (b === 'g') return cacThe().map(([the, ds]) => { const cs = ds.flatMap(r => saleGui().map(s => ({ ten: `${ds.length > 1 ? esc(gonLoai(r.ten, { ten: 'Dâu' })) + '<br>' : ''}<span translate="no">${esc(tenGoi(s))}</span>`, nhan: `${r.ten}, ký gửi ${tenGoi(s)}`, phu: '', duong: n => ['kyGui', n, r.ten, s], v: n => guiO(r, s, n) }))), t = tong(cs.map(c => tong(w.map(c.v)))); return theDoc('g', the, the, t ? `<b>${p(`${sth(t)} thùng`)}</b>` : cauGui(ds), () => ds.map(r => cauGui([r]) && `<p class="mo nho dkkx">${ds.length > 1 ? `<b>${p(esc(r.ten))}</b> ` : ''}${cauGui([r])}</p>`).join('') + luoiDoc(w, cs)); }).join('');
   const loc = b === 3 && S.dksale || '', coKenh = h => !loc || h === TONG || saleCua(h) === loc || h === GUI + loc;
   const ngayDoc = (r, k) => {
     const ks2 = cacKenh(r, 2), cu = n => tong(ks2.filter(h => h !== TANG).map(h => goc(r, h, n))), dong = w.map(n => {
@@ -146,10 +148,10 @@ function bangNhap() {
 function bangGui() {
   const ss = saleGui(), dong = []; if (!ss.length) return '';
   if (!hep()) for (const [the, ds] of cacThe()) {
-    const v = n => tong(ds.map(r => tong(ss.map(s => guiO(r, s, n))))); dong.push(`<tr class="dkthe">${nut('g', the, the, cauCon(ds))}${cot((n, c) => `<td data-q class="${c}">${dam(v(n))}</td>`, w => `<td data-q class="tt">${dam(tong(w.map(v)))}</td>`)}</tr>`); if (!S.mo[khoa('g', the)]) continue;
-    for (const r of ds) for (const s of ss) { const g = guiMau()[r.ten]?.[s] || 0; dong.push(`<tr class="dkc"><td class="name">${ds.length > 1 ? esc(r.ten) + ', ' : ''}<span translate="no">${esc(tenGoi(s))}</span>${g > .04 ? `<span class="mo">${p(`sổ ghi ${sth(g)} mỗi ngày`)}</span>` : ''}</td>${cot((n, c) => `<td class="${c}">${o(['kyGui', n, r.ten, s], '', `${r.ten}, ký gửi ${tenGoi(s)}, ${ngayC(n)}, số thùng`)}</td>`, w => `<td data-q class="tt">${dam(tong(w.map(n => guiO(r, s, n))))}</td>`)}</tr>`); }
+    const v = n => tong(ds.map(r => tong(ss.map(s => guiO(r, s, n))))); dong.push(`<tr class="dkthe">${nut('g', the, the, cauGui(ds) || cauCon(ds))}${cot((n, c) => `<td data-q class="${c}">${dam(v(n))}</td>`, w => `<td data-q class="tt">${dam(tong(w.map(v)))}</td>`)}</tr>`); if (!S.mo[khoa('g', the)]) continue;
+    for (const r of ds) { const vr = n => tong(ss.map(s => guiO(r, s, n))); if (ds.length > 1) dong.push(`<tr class="dkl2"><td class="name"><div class="dktn"><b>${p(esc(r.ten))}</b><span class="mo">${cauGui([r])}</span></div></td>${cot((n, c) => `<td data-q class="${c}">${dam(vr(n))}</td>`, w => `<td data-q class="tt">${dam(tong(w.map(vr)))}</td>`)}</tr>`); for (const s of ss) dong.push(`<tr class="dkc"><td class="name"><span translate="no">${esc(tenGoi(s))}</span></td>${cot((n, c) => `<td class="${c}">${o(['kyGui', n, r.ten, s], '', `${r.ten}, ký gửi ${tenGoi(s)}, ${ngayC(n)}, số thùng`)}</td>`, w => `<td data-q class="tt">${dam(tong(w.map(n => guiO(r, s, n))))}</td>`)}</tr>`); }
   }
-  return `<section class="cach dkw"><div class="dautm"><h2>Ký gửi</h2></div><p class="mo nho duoi_">Gõ số thùng bán mỗi ngày, bảng 2 và 3 cùng trừ vào tồn. Ô trống là chưa trừ. "Sổ ghi" là bình quân 28 ngày theo sổ đối soát, chỉ để tham khảo.</p>${bang('g', dong)}</section>`;
+  return `<section class="cach dkw"><div class="dautm"><h2>Ký gửi</h2></div><p class="mo nho duoi_">Gõ số thùng bán mỗi ngày, bảng 2 và 3 cùng trừ vào tồn. Ô trống là chưa trừ.${khoGui() ? ` ${p(`"Theo kho xuất" là kho xuất trừ số bán trực tiếp và khách sỉ, bình quân ${ngan(khoGui().tu)}–${ngan(khoGui().den)}, tính chung các bạn. Có thể lẫn hàng tặng nên chỉ để tham khảo.`)}` : ''}</p>${bang('g', dong)}</section>`;
 }
 /* Bảng 2 và bảng 3 chung một khung. */
 function bangBan(b) {
