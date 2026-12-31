@@ -278,7 +278,7 @@ function trangVon() {
   if (cu.length) muc.push([1e6, `${cu.length} loại chưa rõ ngày nhập hoặc giá đã quá ${MOI} ngày`, 'Mỗi lô mới về, bấm vào loại hàng bên dưới, nhập giá và ngày nhập, kể cả khi giá không đổi.', '']);
   if (khongGia.length) muc.push([1, `${khongGia.length} loại chưa có giá thùng`, khongGia.map(x => `<span>${esc(tenSp(x.t))}</span>`).join(', ') + '.', `<button data-lam="hop" data-hop="nhapsp" data-id="${esc(khongGia[0].t)}">Điền ${esc(tenSp(khongGia[0].t))}</button>`]);
   muc.sort((a, b) => b[0] - a[0]);
-  return `<section class="bang"><div class="rong"><h1>${ds.length ? `Đã kiểm ${dung.length}/${ds.filter(x => !hetMua(x)).length} loại hàng` : 'Chưa có bảng giá nhập'}</h1><p>${ds.length ? `<span>Giá vốn đang phủ ${pt(tong ? 1 - thieuTien / tong : 0)} doanh số 4 tuần gần nhất.</span> ${n.nguon ? `<span>Nguồn: ${esc(n.nguon)}.</span>` : ''}` : 'Nạp file có hai sheet Giá vốn và Quy cách bán.'}</p><div class="hanh"><button class="nut" data-lam="nap">${ic('nap')}Nạp file giá vốn</button><button class="nut phu" data-lam="xuatvon">${ic('tai')}Xuất Excel</button></div></div></section>${khongKho()}
+  return `<section class="bang"><div class="rong"><h1>${ds.length ? `Đã kiểm ${dung.length}/${ds.filter(x => !hetMua(x)).length} loại hàng` : 'Chưa có bảng giá nhập'}</h1><p>${ds.length ? `<span>Giá vốn đang phủ ${pt(tong ? 1 - thieuTien / tong : 0)} doanh số 4 tuần gần nhất.</span> ${n.nguon ? `<span>Nguồn: ${esc(n.nguon)}.</span>` : ''}` : 'Nạp file có hai sheet Giá vốn và Quy cách bán.'}</p><div class="hanh"><button class="nut" data-lam="nap">${ic('nap')}Nạp file giá vốn</button><button class="nut phu" data-lam="xuatvon">${ic('tai')}Xuất file nhập giá</button></div></div></section>${khongKho()}
   ${ds.length ? `<div class="rong"><section class="cach"><label class="o"><span class="mo nho">Tìm sản phẩm</span><input id="timgv" type="search" value="${esc(S.timgv)}" autocomplete="off" placeholder="Ví dụ: nho 450g, dâu, hồng"></label><div id="dsgv">${dsGv()}</div></section></div>` : ''}
   <div class="rong haicot" id="gvcon" ${S.timgv.trim() ? 'hidden' : ''}><div>${mucChot()}${mucMix()}${muc.length ? `<section class="cach"><div class="dautm"><h2>Nên bổ sung theo thứ tự này</h2></div><ol class="ds yk">${muc.map(([, t, c, b]) => `<li class="cb"><h3>${t}</h3><p>${c}</p>${b ? `<div class="nuts">${b}</div>` : ''}</li>`).join('')}</ol></section>` : ''}</div>
   <section class="cach"><div class="dautm"><h2>Từng loại hàng</h2></div><p class="mo nho duoi_">Bấm vào một loại để xem cách chia ra từng mã. Đúng rồi thì bấm “Giá này đúng”. Loại bán nhiều nhất 4 tuần qua xếp trước.</p><div class="gvs">${ds.map(x => `<div>${hangGv(x)}</div>`).join('')}</div></section></div>`;
@@ -355,6 +355,75 @@ function sheetVon() {
   const n = nhap(), g = cfg('giavon') || { gia: {} }, dong = dsSp().flatMap(x => x.ma.filter(m => n.ma[m].sp === x.t).map(m => { const y = tinhMa(n, m), q = n.ma[m]; return [T.tenMa(m), tenSp(x.t), x.xx || null, V(x.thung ? Math.round(x.thung) : null, SO), V(x.kg, { so: '#,##0.##' }), V(x.trai, SO), V(x.goiT !== undefined ? x.goiT || null : x.hop, SO), THEO[q.theo], V(q.sl, { so: '#,##0.###' }), V(q.goi || 0, SO), V(y?.thung ? Math.round(y.thung * 100) / 100 : null, { so: '#,##0.##' }), V(y ? Math.round(y.von) : null, SO), V(g.gia[m] == null ? null : Math.round(g.gia[m]), { so: '#,##0', dam: 1 }), x.ngay ? ngan(x.ngay) : null, x.dung ? ngan(x.dung) : null, x.ghi || null]; }));
   return { ten: 'Giá vốn', dinh: [2, 1], loc: [2, 2 + dong.length], rong: [34, 24, 12, 12, 8, 8, 10, 9, 9, 10, 11, 12, 12, 10, 10, 60], cao: { 1: 40 }, dong: [[V('Giá vốn từng mã đóng gói, chưa gồm VAT', TIEU)], ['Mã bán', 'Loại hàng', 'Xuất xứ', 'Giá nhập', 'Kg một thùng', 'Trái một thùng', 'Hộp hoặc gói một thùng', 'Chia theo', 'Số lượng', 'Chi phí đóng gói', 'Số đơn vị mỗi thùng', 'Giá vốn tính ra', 'Giá vốn đang dùng', 'Ngày nhập', 'Đã kiểm', 'Ghi chú'].map(x => V(x, DAU)), ...dong] };
 }
+/* File nhập giá: mỗi dòng là một thùng hàng nhập, bấm + thì xổ ra các mã đóng gói từ thùng đó. Gõ giá thùng, giá từng hộp, túi tự tính.
+   Các mã nhập tay cùng một loại trái và cùng giá thùng được gom về một dòng. Cột ẩn giữ mã và số lúc xuất, để khi nạp lại chỉ nhận ô đã sửa. */
+const NHAPGIA = 'Nhập giá thùng', DUOI = /\s+(?:(?:HỘP|TÚI|ỐNG|VỈ|GÓI)(?:\s.*)?|\d+\s*TRÁI(?:\s+KG)?|\d+(?:[.,]\d+)?\s*(?:KG|GR|G)|KG|THÙNG)$/;
+const gocTen = t => { let s = t, x; while ((x = s.replace(DUOI, '')) !== s && x) s = x; return s; };
+/* Một mã nhập tay chứa mấy trái hoặc mấy kg, đọc từ tên. */
+const chuaMay = ma => { let m; if (/^.*\sTRÁI\sKG$/.test(ma)) return null; if (m = /(\d+)\s*TRÁI/.exec(ma)) return { theo: 'trai', sl: +m[1], tron: +m[1] > 1 }; if (m = /(\d+(?:[.,]\d+)?)\s*(KG|GR?)$/.exec(ma)) return { theo: 'kg', sl: parseFloat(m[1].replace(',', '.')) / (m[2] === 'KG' ? 1 : 1000), tron: true }; return /\sKG$/.test(ma) ? { theo: 'kg', sl: 1, tron: false } : null; };
+function nhomThung() {
+  const n = nhap(), m = new Map();
+  for (const x of dsSp()) { const k = x.tay ? 'tay|' + gocTen(x.t) + '|' + Math.round(x.thung || 0) : x.t, g = m.get(k) || m.set(k, { cac: [], ds: 0, tay: !!x.tay, goc: x.tay ? gocTen(x.t) : x.t }).get(k); g.cac.push(x); g.ds += x.ds; }
+  const ds = [...m.values()];
+  for (const g of ds) { const x = g.cac[0]; g.goiT = x.goiT; g.gia = x.thung ? x.thung * (x.goiT || 1) : null; g.kg = x.kg || null; g.trai = x.trai || null;
+    if (g.tay) for (const y of g.cac) { const c = chuaMay(y.t); if (c && c.sl === 1 && !(c.theo === 'kg' && c.tron)) g[c.theo] ||= y.hop; }
+    g.ten = tenSp(g.cac.length === 1 && g.tay ? x.t : g.goc).replace(/ (newzealand|nam phi|rockit|cripps|dazzle|queen|chile|red|trung)(?![\p{L}])/gu, s => s.replace(/ \p{L}/gu, c => c.toUpperCase())); g.nhom = T.nhomCua(g.goc); g.ma = g.cac.flatMap(y => y.ma.filter(k => n.ma[k].sp === y.t)); }
+  return ds;
+}
+/* Mã bán nguyên thùng: luôn bằng cả thùng, kể cả khi số kg, số trái đổi. */
+const nguyenThung = (ma, m, s) => /THÙNG/.test(ma) && !m.sp2 && s.goiT === undefined && !s.tay && s[m.theo] > 0 && Math.abs(m.sl - s[m.theo]) < 1e-6;
+function sheetNhap() {
+  const n = nhap(), g0 = cfg('giavon') || { gia: {} }, tat = nhomThung(), D1 = 6, moi = chuaVon().filter(x => !x.ma && !laHet(x.mat) && !laMix(x.mat)), het = x => x.cac.every(hetMua);
+  const tn = {}; for (const x of tat) cong(tn, x.nhom, x.ds); const ban = tat.filter(x => x.ds > 0 && !het(x)), nghi = tat.filter(x => !ban.includes(x)), tg = {}; for (const x of tat) cong(tg, x.goc, x.ds);
+  const xep = (a, b) => tn[b.nhom] - tn[a.nhom] || a.nhom.localeCompare(b.nhom, 'vi') || tg[b.goc] - tg[a.goc] || a.goc.localeCompare(b.goc, 'vi') || b.ds - a.ds; ban.sort(xep); nghi.sort((a, b) => a.goc.localeCompare(b.goc, 'vi'));
+  const MUC = { dam: 1, nen: 'DCE9DF' }, CHA = { dam: 1 }, OV = { so: '#,##0', nen: 'FFF4C2', dam: 1 }, OL = { so: '#,##0.##', nen: 'FFF4C2' }, OG = { nen: 'FFF4C2', giua: 1 }, KET = { so: '#,##0', dam: 1 }, LE = { so: '#,##0.##' }, NHAT = { mau: '5C6F63' }, dong = [], cap = [], hang = {};
+  const them = (r, c) => { dong.push(r); cap[D1 + dong.length - 1] = c; return D1 + dong.length; }, muc = t => them([V(t, MUC), ...Array.from({ length: 11 }, () => V(null, MUC))], 0);
+  const loai = [], ghepSau = [];
+  const vietThung = x => {
+    const s = x.cac[0], dungHop = !x.tay && x.goiT === undefined && x.ma.some(m => n.ma[m].theo === 'hop'), h0 = dungHop ? s.hop : null, khac = tat.filter(y => y !== x && x.tay && y.goc === x.goc && y.gia), r = D1 + dong.length + 1, vat = s.vat ?? .05;
+    const ghi = [x.goiT !== undefined ? x.goiT > 1 ? 'Giá cả thùng ' + x.goiT + ' gói' : 'Đang ghi giá một gói. Có giá cả thùng thì gõ ở cột D, số gói ở cột H' : '', s.ghi && !/^Giá 1 (gói|hộp)/.test(s.ghi) ? s.ghi : '', khac.length ? 'Cùng loại nhưng đang có giá thùng khác: ' + [...new Set(khac.map(y => f0.format(y.gia)))].join(', ') : ''].filter(Boolean).join('. ');
+    const ngay = x.cac.map(y => y.ngay || '').sort().pop();
+    them([V(x.ten, CHA), s.xx ? hoaDau(s.xx) : null, V(x.gia ? Math.round(x.gia) : null, SO), V(null, OV), V(null, OG), V(x.kg, OL), V(x.trai, OL), dungHop ? V(h0, OL) : null, F(`IF(OR(D${r}="",C${r}=""),"",N${r}/C${r}-1)`, '', PT), V(x.ds ? Math.round(x.ds) : null, SO), ngay ? ngan(ngay) : null, V(ghi || null, NHAT), x.cac.map(y => y.t).join('|'), F(`IF(D${r}="",${x.gia || '""'},IF(E${r}="",D${r},D${r}/${1 + vat}))`, x.gia ?? ''), x.kg, x.trai, h0], 2);
+    for (const y of x.cac) hang[y.t] = r;
+    for (const m of x.ma) {
+      const q = n.ma[m], y = tinhMa(n, m), i = D1 + dong.length + 1, s1 = n.sp[q.sp], c = x.tay && chuaMay(m), P = { kg: 'F', trai: 'G', hop: 'H' }[q.theo] + r, ca = nguyenThung(m, q, s1); let H, h, sua = 0;
+      if (x.goiT !== undefined) { h = x.goiT || 1; H = V(h, OL); sua = 1; }
+      else if (x.tay) { h = s1.hop; sua = 1; const o = c && (c.theo === 'kg' ? 'F' : 'G') + r, chia = c && (c.tron ? `INT(${o}/${c.sl}+0.000001)` : `${o}/${c.sl}`), co = c && x[c.theo], thu = co ? c.tron ? Math.floor(co / c.sl + 1e-6) : co / c.sl : null; H = !c || co && Math.abs(thu - h) > .001 ? V(h, OL) : F(co ? chia : `IF(${o}="",${h},${chia})`, h, OL); }
+      else if (ca) { h = 1; H = V(1, LE); }
+      else { h = q.sp2 ? null : y?.thung ?? null; H = q.sp2 ? null : F(q.tron ? `IFERROR(INT(${P}/${q.sl}+0.000001),"")` : `IFERROR(${P}/${q.sl},"")`, h ?? '', LE); }
+      const goi = q.goi ? '+' + q.goi : '', f = q.sp2 ? null : ca ? `N${r}${goi}` : q.tron || x.tay || x.goiT !== undefined ? `N${r}/H${i}*${x.tay || x.goiT !== undefined ? q.sl : 1}${goi}` : `N${r}/${P}*${q.sl}${goi}`;
+      const ten = T.tenMa(m), rut = ten.toLowerCase().startsWith(x.ten.toLowerCase() + ' ') ? ten.slice(x.ten.length + 1) : ten, chu = /^kg$/i.test(rut) ? 'Bán theo kg' : /^thùng$/i.test(rut) ? 'Nguyên thùng' : rut[0].toUpperCase() + rut.slice(1), cu = g0.gia[m];
+      them([V('      ' + chu), null, V(cu == null ? null : Math.round(cu), SO), q.sp2 ? null : F(`IFERROR(${f},"")`, y ? y.von : '', KET), null, null, null, H, F(`IFERROR(IF(ABS(D${i}/C${i}-1)<0.0005,"",D${i}/C${i}-1),"")`, '', PT), null, null, V([q.sp2 ? 'Trộn nửa nửa với ' + tenSp(q.sp2) : '', q.goi ? 'Đã cộng đóng gói ' + f0.format(q.goi) : '', q.ghi || ''].filter(Boolean).join('. ') || null, NHAT), 'ma|' + m, null, null, null, sua ? h : null], 1);
+      if (q.sp2) ghepSau.push([dong.length - 1, r, q, y, goi]);
+    }
+  };
+  const vietMoi = () => { if (!moi.length) return; muc(`Đang bán nhưng chưa có giá vốn: ${moi.length} mặt hàng, bấm + để xem`); cap[D1 + dong.length - 1] = 2; for (const x of moi) { const r = D1 + dong.length + 1; them([V(x.mat, CHA), null, null, V(null, OV), V(null, OG), null, null, V(x.u === 'Thùng' ? 1 : null, OL), null, V(Math.round(x.ds), SO), null, V(x.u === 'Thùng' ? 'Gõ giá thùng ở cột D' : `Gõ giá thùng ở cột D và số ${dvn(x.u)} trong thùng ở cột H`, NHAT), 'moi|' + x.mat + '|' + x.u, null, null, null, null], 1); } };
+  let truoc = null; for (const x of ban) { if (x.nhom !== truoc) muc((truoc = x.nhom) === 'Khác' ? 'Trái cây khác' : x.nhom); vietThung(x); }
+  if (nghi.length) { muc('Bốn tuần qua không bán hoặc hết mùa'); nghi.forEach(vietThung); }
+  vietMoi();
+  for (const [i, r, q, y, goi] of ghepSau) { const b = hang[q.sp2]; if (b) dong[i][3] = F(`IFERROR((N${r}/F${r}+N${b}/F${b})/2*${q.sl}${goi},"")`, y ? y.von : '', KET); }
+  const dau = ['Thùng hàng, mã đóng gói', 'Xuất xứ', 'Đang dùng', 'GIÁ MỚI', 'Đã gồm VAT? gõ x', 'Kg một thùng', 'Số trái một thùng (size)', 'Đóng được mỗi thùng', 'Tăng giảm', 'Doanh số 4 tuần', 'Ngày nhập', 'Ghi chú', 'ma', 'gia', 'kg', 'trai', 'hop'];
+  return { soThung: ban.length, ten: NHAPGIA, dinh: [D1, 1], cap, anCot: [12, 13, 14, 15, 16], rong: [36, 12, 13, 14, 10, 9, 11, 12, 9, 15, 10, 70, 8, 8, 8, 8, 8], cao: { [D1]: 48 }, dong: [[V('Nhập giá vốn theo thùng', TIEU)], [V('1. Lô nào có giá mới thì gõ giá thùng vào ô vàng cột D. Không đổi thì để trống. Giá đã gồm VAT thì gõ x ở cột E.', MO)], [V('2. Bấm dấu + bên trái để xem thùng đó đóng ra hộp, túi nào, giá bao nhiêu. Bấm số 2 ở góc trên bên trái để mở hết, số 1 để gom lại.', MO)], [V('3. Kg, size hoặc số hộp mỗi thùng thay đổi thì sửa ô vàng cột F, G, H.', MO)], [V('4. Lưu file, vào app, mục Giá vốn, bấm Nạp file giá vốn. App cho xem lại rồi mới đổi giá.', MO)], dau.map(x => V(x, DAU)), ...dong] };
+}
+/* Đọc lại file nhập giá. Chỉ nhận ô đã sửa so với lúc xuất, phần còn lại giữ theo app. */
+const laNhap = sh => sh.find(s => s.dong.some(r => r?.[12] === 'ma' && r[16] === 'hop'));
+function docNhap(sh, tenF) {
+  const s = laNhap(sh), n = nhap(), g = cfg('giavon'), q = cfg('quydoi'), sp = { ...n.sp }, ma = { ...n.ma }, doi = [], canh = [], loaiDoi = new Set(), maMoi = [], noi = [], o = v => v == null || v === '' ? null : typeof v === 'number' ? v : DH.soGo(v, 1), w = v => v == null ? 'chưa có' : f1.format(v), khac = (a, b) => a != null && Math.abs(a - (b ?? 0)) > 1e-6;
+  const bat = s.dong.findIndex(r => r?.[12] === 'ma' && r[16] === 'hop'); let cha = null; const hop = (r, ten) => { const v = o(r[7]); if (v != null && !(v > 0)) throw new Error(`Số đóng được mỗi thùng của ${ten} phải là số lớn hơn 0. Nếu ô đó vẫn có số thì mở file bằng Excel, lưu lại rồi nạp.`); return v; };
+  s.dong.slice(bat + 1).forEach((r, i) => {
+    const id = r?.[12], dongSo = bat + 2 + i; if (typeof id !== 'string') return; const ten = T.sach(r[0]), moi = id.startsWith('ma|') ? null : o(r[3]), coVat = T.sach(r[4]) !== '';
+    if (Number.isNaN(moi) || moi != null && !(moi > 0)) throw new Error(`Giá ở dòng ${dongSo} (${ten}) không phải là số.`);
+    if (id.startsWith('moi|')) { const [, mat, u] = id.split('|'), h = hop(r, ten); if (moi == null) return; if (!h) throw new Error(`Dòng ${dongSo} (${mat}): cần số ${dvn(u)} trong một thùng ở cột H.`); if (q.ds.some(x => x[0] === mat && x[1] === u)) return; const k = (mat + (u === 'Thùng' ? ' THÙNG' : u === 'kg' ? ' KG' : '')).toUpperCase(); sp[k] = { xx: '', thung: coVat ? moi / 1.05 : moi, vat: .05, hop: h, kg: null, trai: null, ghi: '', ngay: homNay(), dung: homNay(), tay: 1 }; ma[k] = { sp: k, theo: 'hop', sl: 1, goi: 0, tron: false, ghi: '' }; loaiDoi.add(k); noi.push([mat, u, k]); doi.push([mat + ', giá một thùng', 'chưa có', f0.format(Math.round(sp[k].thung))]); return; }
+    if (id.startsWith('ma|')) { const k = id.slice(3), x = ma[k], h = hop(r, ten); if (!x || !cha || r[16] == null || !khac(h, r[16])) return; const t = x.sp, a = sp[t], F_ = a.goiT !== undefined ? 'goiT' : 'hop'; if (!khac(h, a[F_])) return; doi.push([T.tenMa(k) + ', số mỗi thùng', w(a[F_]), w(h)]); if (F_ === 'goiT' && cha.gia == null) { sp[t] = { ...a, goiT: h, thung: a.goiT > 1 ? a.thung * a.goiT / h : a.thung }; } else sp[t] = { ...a, [F_]: h, ...(F_ === 'goiT' ? { thung: cha.gia / h } : {}) }; loaiDoi.add(t); return; }
+    const cac = id.split('|').filter(t => sp[t]); cha = null; if (!cac.length) return; const x0 = sp[cac[0]], vat = x0.vat ?? .05, gia = moi == null ? null : coVat ? moi / (1 + vat) : moi, cu = x0.thung ? x0.thung * (x0.goiT || 1) : null; cha = { gia };
+    if (gia != null) { const d = cu ? gia / cu - 1 : 0, cung = cu && Math.abs(gia - cu) < 1; if (Math.abs(d) > .3) canh.push(ten); doi.push([ten + ', giá một thùng' + (coVat ? ' chưa VAT' : '') + (Math.abs(d) > .3 ? ' (kiểm lại)' : ''), cu ? f0.format(Math.round(cu)) : 'chưa có', f0.format(Math.round(gia)) + (cung ? ', không đổi' : cu ? ' (' + dauPt(d) + ')' : '')]); for (const t of cac) { sp[t] = { ...sp[t], thung: gia / (sp[t].goiT || 1), ngay: homNay(), dung: homNay() }; if (sp[t].het) sp[t] = { ...sp[t], het: null }; loaiDoi.add(t); } }
+    for (const [c, k, u, c0] of [[5, 'kg', 'kg một thùng', 14], [6, 'trai', 'số trái một thùng', 15], [7, 'hop', 'số hộp một thùng', 16]]) { const v = o(r[c]); if (Number.isNaN(v) || v != null && !(v > 0)) throw new Error(`Ô ${'ABCDEFGH'[c]}${dongSo} (${ten}) không phải là số lớn hơn 0.`); if (!khac(v, r[c0])) continue; doi.push([ten + ', ' + u, w(r[c0]), w(v)]); for (const t of cac) { for (const m in ma) if (ma[m].sp === t && ma[m].theo === k && nguyenThung(m, ma[m], sp[t])) ma[m] = { ...ma[m], sl: v }; sp[t] = { ...sp[t], [k]: v }; loaiDoi.add(t); } }
+  });
+  const n1 = { ...n, sp, ma, nguon: tenF, luc: new Date().toISOString() }, cac = [...new Set([...loaiDoi].flatMap(t => maCuaSp(n1, t)))], gv = apGia(g, n1, cac), so = cac.filter(m => gv.gia[m] != null && (g.gia[m] == null || Math.abs(gv.gia[m] - g.gia[m]) >= .5));
+  for (const m of so) maMoi.push([T.tenMa(m) + ', giá vốn', g.gia[m] == null ? 'chưa có' : f0.format(Math.round(g.gia[m])), f0.format(Math.round(gv.gia[m]))]);
+  if (!doi.length) return ['xacnhan', { ten: 'File nhập giá vốn', doi: [], ghi: [] }];
+  return ['xacnhan', { ten: 'File nhập giá vốn', dau: `${doi.length} ô đã sửa, ${so.length} mã đóng gói đổi giá vốn.${canh.length ? ` ${canh.length} thùng lệch hơn 30%, kiểm lại trước khi áp dụng.` : ''}`, doi: [...doi, ...maMoi], ghi: [['cfg', 'gianhap', n1], ['cfg', 'giavon', { ...gv, nguon: tenF }], ...(noi.length ? [['cfg', 'quydoi', { ...q, ds: [...q.ds, ...noi] }]] : [])] }];
+}
 /* Bảng gửi cho một kênh: chỉ có giá chào, không có giá vốn, chiết khấu hay lãi. */
 function xuatGui() {
   const tu = tuanXem(), b = giaKenh(tu), k2 = tenW(b.sau), h = S.bgk, ds = b.ds.filter(x => x.ht === h);
@@ -362,10 +431,10 @@ function xuatGui() {
 }
 const LAM = {
   bgx: e => { S.bgx = e.dataset.v; if (S.bgx) S.bgk = ''; DH.ve(); },
-  xuatgia: () => DH.xuat(xuatGia), xuatgui: () => DH.xuat(xuatGui), xuatvon: () => DH.xuat(() => ({ ten: tenFile('Giá vốn ' + ngan(homNay())), sheets: [sheetVon()] })),
+  xuatgia: () => DH.xuat(xuatGia), xuatgui: () => DH.xuat(xuatGui), xuatvon: () => DH.xuat(() => ({ ten: tenFile('Nhập giá vốn ' + ngan(homNay())), sheets: [sheetNhap(), sheetVon()] })),
   gvdung: e => { const n = nhap(), t = e.dataset.id, s = n.sp[t], cu = cfg('gianhap'); ghi('cfg', 'gianhap', { ...n, sp: { ...n.sp, [t]: { ...s, dung: s.dung ? null : homNay() } } }); tin(s.dung ? 'Đã bỏ đánh dấu.' : 'Đã đánh dấu đúng: ' + tenSp(t) + '.', 'Hoàn tác', () => ghi('cfg', 'gianhap', cu)); }
 };
 /* Ngày đại diện của tuần trang Báo giá đang xem. */
 const ngayGia = () => T.dauTuan(ngayXem()) === tuanXem() ? ngayXem() : T.luiNgay(tuanXem(), 6);
-DH.BG = { ngayGia, trangGia, bangSp, dsGv, trangVon, HOP, LAM, giaKenh, lanDoi, tuanXem, vonHang, tinhMa, apGia, chuaVon, dsSp, dsMix, doanMa, xuatGia, xuatGui, sheetVon };
+DH.BG = { ngayGia, trangGia, bangSp, dsGv, trangVon, HOP, LAM, giaKenh, lanDoi, tuanXem, vonHang, tinhMa, apGia, chuaVon, dsSp, dsMix, doanMa, xuatGia, xuatGui, sheetVon, sheetNhap, laNhap, docNhap };
 }
