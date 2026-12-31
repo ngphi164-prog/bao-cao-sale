@@ -55,7 +55,9 @@ const tenHong = s => { const m = /persimmon.*size\s*(25|5)\s*(?:\/|$)/i.exec(s);
 const DONG = r => ({ nhom: r[0], ten: r[0] === 'Việt quất' ? tenQuat(r[1]) : r[0] === 'Hồng giòn' ? tenHong(r[1]) : r[1], kg: r[2], goi: r[3], lo: r[4], han: r[5], dau: r[6], nhap: r[7], xuat: r[8], cuoi: r[9], nguon: r[10], co: r[11], thuc: r[12], ghi: r[13] || '' });
 /* Có sáng kho giao hàng chỉ điền cột đếm thực tế, còn số xuất và tồn cuối để 0 ở mọi dòng. Khi đó tồn là số đếm, xuất = tồn đầu + nhập − số đếm. */
 const chiDem = (kho, d) => kho === GIAO && d.every(r => !r[8] && !r[9]) && d.some(r => r[12] > 0);
-const dongKho = (kho, d) => { const dem = chiDem(kho, d); return d.map(DONG).map(r => dem ? { ...r, cuoi: r.thuc || 0, xuat: r.dau + r.nhap - (r.thuc || 0), thuc: null, dem: 1, co: 0 } : r); };
+/* Có sáng file để trống cột tổng xuất và tồn cuối ở mọi dòng, chỉ ghi số xuất từng phần. Khi đó tồn = tồn đầu + nhập − xuất. */
+const trongCuoi = (kho, d) => kho === GIAO && !chiDem(kho, d) && d.every(r => !r[9] && !(r[12] > 0)) && d.some(r => r[8] > 0) && d.filter(r => r[11]).length * 2 > d.length;
+const dongKho = (kho, d) => { const dem = chiDem(kho, d); if (trongCuoi(kho, d)) return d.map(DONG).map(r => ({ ...r, cuoi: Math.max(0, r.dau + r.nhap - r.xuat), co: 0, tinh: 1 })); return d.map(DONG).map(r => dem ? { ...r, cuoi: r.thuc || 0, xuat: r.dau + r.nhap - (r.thuc || 0), thuc: null, dem: 1, co: 0 } : r); };
 
 /* File kiểm kê mỗi ngày của kho giao hàng: mỗi dòng một lô, cột Inventory, In, Out, Closing. */
 function docGiao(s) {
@@ -134,7 +136,7 @@ function ghepKho(cu, phan, luc) {
 /* Kể lại đã đọc được gì từ một file kho, sau khi ghép. */
 function keKho(p) {
   const x = p.ngay[p.moi], dem = chiDem(p.kho, x.d), rs = dongKho(p.kho, x.d), cong = i => rs.reduce((a, r) => a + r[i === 9 ? 'cuoi' : 'xuat'], 0), n = Object.keys(p.ngay).sort(), t = x.tong, w = v => f0.format(v), ra = [];
-  if (p.kho === GIAO) { ra.push('Kho ' + p.kho + ', kiểm sáng ' + ngan(p.moi) + ': còn ' + w(cong(9)) + ' thùng, xuất ' + w(cong(8)) + ' thùng.'); if (dem) ra.push('File để trống số xuất và tồn cuối, app lấy cột đếm thực tế làm tồn.'); else if (t) ra.push(Math.abs(t[3] - cong(9)) < .5 && Math.abs(t[2] - cong(8)) < .5 ? 'Tổng các dòng khớp dòng TOTAL của file.' : 'Dòng TOTAL của file ghi còn ' + w(t[3]) + ', xuất ' + w(t[2]) + ' thùng. Hỏi lại kho.'); }
+  if (p.kho === GIAO) { ra.push('Kho ' + p.kho + ', kiểm sáng ' + ngan(p.moi) + ': còn ' + w(cong(9)) + ' thùng, xuất ' + w(cong(8)) + ' thùng.'); if (dem) ra.push('File để trống số xuất và tồn cuối, app lấy cột đếm thực tế làm tồn.'); else if (trongCuoi(p.kho, x.d)) ra.push('File để trống tồn cuối, app tự tính bằng tồn đầu cộng nhập trừ xuất.'); else if (t) ra.push(Math.abs(t[3] - cong(9)) < .5 && Math.abs(t[2] - cong(8)) < .5 ? 'Tổng các dòng khớp dòng TOTAL của file.' : 'Dòng TOTAL của file ghi còn ' + w(t[3]) + ', xuất ' + w(t[2]) + ' thùng. Hỏi lại kho.'); }
   else ra.push('Kho ' + p.kho + ', ' + n.length + ' ngày từ ' + ngan(n[0]) + ' đến ' + ngan(p.moi) + '. Sáng ' + ngan(p.moi) + ' còn ' + w(cong(9)) + ' thùng.');
   if (!p.them.length && !p.sua.length) ra.push('Số không đổi so với lần nạp trước.'); else if (p.sua.length) ra.push('Kho đã sửa số của ngày ' + p.sua.slice(0, 6).map(ngan).join(', ') + (p.sua.length > 6 ? ' và ' + (p.sua.length - 6) + ' ngày khác' : '') + '.');
   return ra;
@@ -175,6 +177,7 @@ function tinhKho(ds) {
 /* Những chỗ số trong file không tự khớp, để hỏi lại kho. */
 function soat(d, kho, truoc, tu) {
   const ra = [], lo = r => r.ten + (r.lo ? ', lô ' + ngan(r.lo) : '') + (r.nguon ? ' (' + r.nguon.replace(/\s*\((.*)\)/, ', $1') + ')' : ''), so_ = x => f0.format(x).replace('-', '−');
+  if (kho[GIAO]?.some(r => r.tinh)) ra.push('File ' + GIAO + ' sáng ' + ngan(d.ngay) + ' để trống tồn cuối, app tự tính bằng tồn đầu cộng nhập trừ xuất.');
   const dem = (kho[GIAO] || []).filter(r => r.dem);
   if (dem.length) { const het = dem.filter(r => !r.cuoi && r.dau + r.nhap >= 20).sort((a, b) => b.xuat - a.xuat); ra.push('File ' + GIAO + ' sáng ' + ngan(d.ngay) + ' để trống số xuất và tồn cuối, app lấy cột đếm thực tế làm tồn.'); for (const r of het) ra.push(lo(r) + ': có ' + so_(r.dau + r.nhap) + ' thùng mà cột đếm thực tế không ghi số, app tính là đã xuất hết.'); }
   for (const r of kho[GIAO] || []) {
@@ -186,7 +189,7 @@ function soat(d, kho, truoc, tu) {
   }
   const kg = {}; for (const k of KHO) {
     const ds = kho[k]; if (!ds) continue; const t = d.k[k].tong, c = ds.reduce((a, r) => a + r.cuoi, 0);
-    if (t && k === GIAO && !dem.length && Math.abs(t[t.length - 1] - c) >= .5) ra.push('Kho ' + k + ': cộng từng dòng được ' + so_(c) + ' thùng, dòng tổng của file ghi ' + so_(t[t.length - 1]) + '.');
+    if (t && k === GIAO && !dem.length && !ds.some(r => r.tinh) && Math.abs(t[t.length - 1] - c) >= .5) ra.push('Kho ' + k + ': cộng từng dòng được ' + so_(c) + ' thùng, dòng tổng của file ghi ' + so_(t[t.length - 1]) + '.');
     for (const r of ds) { if (k !== GIAO && r.cuoi < 0) ra.push(r.ten + ' ở kho ' + k + ' đang âm ' + so_(-r.cuoi) + ' thùng.'); const x = kg[r.ten]; if (!x) kg[r.ten] = [r.kg, k]; else if (x[1] !== k && r.kg && x[0] && Math.abs(r.kg / x[0] - 1) > .05) { ra.push(r.ten + ': file ' + x[1] + ' ghi ' + so_(x[0]) + ' kg mỗi thùng, file ' + k + ' ghi ' + so_(r.kg) + ' kg.'); x[1] = k; } }
     const q = truoc?.kho[k]; if (!q || (k === GIAO ? truoc.d.ngay !== tu : cachNgay(truoc.d.ngay, d.ngay) > 3)) continue;
     const a = gom(q, r => r.cuoi), b = gom(ds, r => r.co ? 0 : r.dau); for (const ten of new Set([...a.keys(), ...b.keys()])) { const x = a.get(ten) || 0, y = b.get(ten) || 0, bo = ds.some(r => r.ten === ten && r.co); if (!bo && Math.abs(x - y) >= .5) ra.push(ten + ' ở kho ' + k + ': sáng ' + ngan(truoc.d.ngay) + ' còn ' + so_(x) + ' thùng, sáng ' + ngan(d.ngay) + ' lại tính từ ' + so_(y) + '.'); }
