@@ -445,6 +445,7 @@ async function napFile(files) {
       const thay = ng.filter(d => d.cu), dl = thay.reduce((x, d) => x + d.dong - d.cu.dong, 0), dt = thay.reduce((x, d) => x + d.tong - d.cu.tong, 0);
       k.chu = [(ng.length === 1 ? thu(xem) + ' ' + ngan(xem) : ng.length + ' ngày, ' + ngan(ng[0].ngay) + '–' + ngan(xem)) + ': ' + f0.format(s.dong.length) + ' dòng, ' + tien(s.tong) + '.', s.khop ? 'Tổng các dòng khớp dòng Tổng cộng của Misa.' : 'File không có dòng Tổng cộng nên chưa đối chiếu được tổng.'];
       if (thay.length) k.chu.push('Đã thay bản cũ của ' + (thay.length === 1 ? 'ngày ' + ngan(thay[0].ngay) : thay.length + ' ngày') + ': ' + (dl || Math.abs(dt) >= 1 ? (dl ? (dl > 0 ? 'thêm ' : 'bớt ') + Math.abs(dl) + ' dòng, ' : 'số dòng không đổi, ') + 'doanh số ' + (dt >= 0 ? 'tăng ' : 'giảm ') + tien(Math.abs(dt)) + '.' : 'số không đổi.'));
+      for (const v of T.votKenh(ng, [...D.ngay.values()], C())) a.canh.push(v.ten + ' ngày ' + ngan(v.ngay) + ' có ' + tien(v.ds) + ', cao bất thường so với các ngày trước. Kiểm tra xem có lẫn hóa đơn ký gửi cuối kỳ không.');
       const la = [...new Set(ng.flatMap(d => d.T))].filter(h => !C().theo[h]); if (la.length) a.canh.push('Kênh chưa có trong phân công: ' + la.join(', ') + '. Thêm vào file cấu hình rồi nạp lại.');
     } catch (e) { k.loi = e.message || 'Không đọc được file.'; }
   }

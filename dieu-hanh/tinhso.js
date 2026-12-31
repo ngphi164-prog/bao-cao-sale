@@ -214,16 +214,26 @@ function dungCfg(cfg) {
   return C;
 }
 
+/* cuoi: n trong quy tắc tách = chỉ áp dụng cho n ngày cuối tháng, dành cho hóa đơn ký gửi gom cuối kỳ có mẫu giống hóa đơn bán trực tiếp. */
+const cuoiThang = (ngay, n) => +ngay.slice(8, 10) > new Date(Date.UTC(+ngay.slice(0, 4), +ngay.slice(5, 7), 0)).getUTCDate() - n;
 function heThong(r, C) {
   const m = r.mkh.toUpperCase(); let h = C.macDinh;
   for (const [k, dau, v] of C.ma) if (dau ? m.startsWith(k) : m === k) { h = v; break; }
   for (const t of C.tach) {
     if (t.goc !== h) continue;
     const dung = t.nv ? r.nv === t.nv : t.rx.test((t.tren || ['dc', 'kh', 'dg']).map(k => r[k]).join(' ')) && !(t.truKy && KY.test(r.dg));
-    if (dung) return t.la;
+    if (dung && (!t.cuoi || cuoiThang(r.ngay, t.cuoi))) return t.la;
     if (t.khac) return t.khac;
   }
   return h;
+}
+
+/* Kênh có doanh số một ngày cao bất thường so với mọi ngày trước đó: thường là hóa đơn ký gửi cuối kỳ bị xếp nhầm kênh. */
+function votKenh(moi, cu, C) {
+  const ds = d => { const m = {}; for (const r of d.r) m[d.T[r[0]]] = (m[d.T[r[0]]] || 0) + r[6]; return m; }, ra = [], nay = new Set(moi.map(d => d.ngay)), nen = [...cu.filter(d => !nay.has(d.ngay)), ...moi].map(d => [d.ngay, ds(d)]);
+  for (const d of moi) { const truoc = nen.filter(([n]) => n < d.ngay); if (truoc.length < 10) continue;
+    for (const [h, v] of Object.entries(ds(d))) { if (v < 2e8 || C.kenh(h) !== 'Trực tiếp') continue; const max = Math.max(...truoc.map(([, m]) => m[h] || 0)); if (v >= 5 * max) ra.push({ ngay: d.ngay, ten: h, ds: v, max }); } }
+  return ra;
 }
 
 /* Vùng của một dòng: xem địa chỉ và mã khách trước. Địa chỉ không ghi thành phố thì xem tên khách và diễn giải. */
@@ -706,7 +716,7 @@ function chotKyGui(tu, soNgay, lich) {
   return ra;
 }
 
-const TinhSo = { docXlsx, ghiXlsx, tenCot, docSo, gopNgay, dungCfg, gopKy, gopBan, cuaHang, tenCuaHang, khoaTen, gomTuan, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
+const TinhSo = { votKenh, docXlsx, ghiXlsx, tenCot, docSo, gopNgay, dungCfg, gopKy, gopBan, cuaHang, tenCuaHang, khoaTen, gomTuan, soLuong, theoNhom, theoNguon, banLo, thieuVon, hangTang, ngungDat, siNgung, sucBan, duNgay, docTon, gopTon, kgDonVi, docCauHinh, docGiaVon, canhBao, phuTon, goiY, nhipTuan, chotKyGui, tenMa, tienGon,
   heThong, vungCua, laBac, nhomCua, laHang, nang, gonTen, so, sach, iso, ngayCua, luiNgay, cachNgay, thuCua, dauTuan, chuoiNgay, tron, NHOM: [...new Set(NHOM.map(x => x[1]))] };
 if (typeof module !== 'undefined' && module.exports) module.exports = TinhSo; else g.TinhSo = TinhSo;
 })(typeof self !== 'undefined' ? self : this);

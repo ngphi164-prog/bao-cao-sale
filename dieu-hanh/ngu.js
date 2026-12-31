@@ -1229,6 +1229,7 @@ Giá nhập tính theo gói => Bought per pack
 Trộn nửa nửa với {} => Mixed half and half with {}
 đóng gói {} => packing {}
 hết mùa => out of season
+{} ngày {} có {}, cao bất thường so với các ngày trước. Kiểm tra xem có lẫn hóa đơn ký gửi cuối kỳ không. => {} on {} has {}, unusually high against earlier days. Check whether period-end consignment invoices are mixed in.
 File để trống tồn cuối, app tự tính bằng tồn đầu cộng nhập trừ xuất. => The file leaves closing stock blank, so the app works it out as opening plus in minus out.
 File {} sáng {} để trống tồn cuối, app tự tính bằng tồn đầu cộng nhập trừ xuất. => The {} file of {} leaves closing stock blank, so the app works it out as opening plus in minus out.
 Mặt hàng x kênh => Item x channel
