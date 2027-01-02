@@ -467,7 +467,7 @@ async function luuKho(phan, a) {
       if (!await ghi('kho', d.ngay, d)) throw new Error('Mới lưu được ' + i + '/' + m.length + ' ngày vì mất kết nối. Nạp lại file này khi có mạng, app không cộng trùng.');
       a.hoan.push(['kho', d.ngay, cu.get(d.ngay) || null]); D.kho.set(d.ngay, d); i++;
     }
-    for (const k of muc) k.chu = phan.filter(p => p.muc === k).flatMap(KH.keKho);
+    for (const k of muc) k.chu = phan.filter(p => p.muc === k).flatMap(p => KH.keKho(p, homNay()));
     a.kho = phan.map(p => p.moi).sort().pop(); const co = D.kho.get(a.kho)?.k || {}, thieu = KH.KHO.filter(k => !co[k]); if (thieu.length) a.canh.push('Sáng ' + ngan(a.kho) + ' chưa có số của kho ' + thieu.join(', ') + '.');
     S.kho = null;
   } catch (e) { for (const k of muc) k.loi = e.message; }
