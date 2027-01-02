@@ -8,6 +8,8 @@
    Đã được người dùng xác nhận thì thêm --nhan "TÊN LOẠI" cho từng loại.
    Giá vốn chốt theo tuần: tuần vừa rồi chưa có mục chot/<thứ Hai> trong kho thì thêm --chot <quydoi.txt> (bản đọc cfg/quydoi),
    lệnh ghi ra chot.json là bộ giá TRƯỚC khi cập nhật, để tuần đó đứng yên.
+   App đang dùng file giá vốn người dùng tự nạp (2 sheet: Nhập giá thùng, Giá vốn) thì file đó là chuẩn: lệnh dừng, không lấy giá Drive đè lên.
+   Người dùng yêu cầu rõ là lấy giá Drive thì thêm --tu-drive.
    Ra: giavon.json, gianhap.json (chỉ có khi cần ghi) và in tóm tắt. Lệnh này không tự ghi vào kho. */
 'use strict';
 const fs = require('fs'), path = require('path'), T = require('./tinhso.js');
@@ -58,9 +60,11 @@ module.exports = { gop, tinhMa, tuanTruoc, banChot };
 
 if (require.main === module) (async () => {
   const a = process.argv.slice(2), nhan = []; for (let i; (i = a.indexOf('--nhan')) >= 0;) nhan.push(a.splice(i, 2)[1]);
+  const tuDrive = a.includes('--tu-drive'); if (tuDrive) a.splice(a.indexOf('--tu-drive'), 1);
   let fq = null; { const i = a.indexOf('--chot'); if (i >= 0) fq = a.splice(i, 2)[1]; }
   const [fg, fn, ra, sua, ...bang] = a; if (!bang.length || !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(sua)) { console.error('Cách dùng: node giavon.js <giavon.txt> <gianhap.txt> <thư mục ra> <modifiedTime của Drive> <bảng giá.xlsx...> [--nhan "TÊN LOẠI"]'); process.exit(2); }
   const doc = f => JSON.parse(fs.readFileSync(f, 'utf8').split('\n').find(l => l.startsWith('{'))), G = doc(fg), N = doc(fn), so = v => v == null ? 'chưa có' : Math.round(v).toLocaleString('vi-VN');
+  if (!tuDrive && N.data.nguon && !/^Bảng giá trên Drive/.test(N.data.nguon)) { console.log(`App đang dùng file người dùng tự nạp: ${N.data.nguon}, lúc ${N.data.luc}. Đây là giá chuẩn, không lấy giá Drive đè lên, không cần ghi.`); return; }
   const cac = []; for (const f of bang) { const b = fs.readFileSync(f); cac.push(T.docGiaVon(await T.docXlsx(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))); }
   const ngay = new Date(Date.parse(sua) + 7 * 36e5).toISOString().slice(0, 10), r = gop(cac, G.data, N.data, { nhan, ngay, sua });
   console.log(`Đọc ${bang.length} bảng giá, ${Object.keys(cac[0].gia).length} mã.`);

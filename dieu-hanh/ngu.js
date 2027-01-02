@@ -1229,6 +1229,7 @@ Giá nhập tính theo gói => Bought per pack
 Trộn nửa nửa với {} => Mixed half and half with {}
 đóng gói {} => packing {}
 hết mùa => out of season
+Nguồn giá vốn: {}. => Cost source: {}.
 Sáng {} kho {} còn hàng mà file này không có dòng nào: {}. App tính là đã hết. => In stock on {} at warehouse {} but with no row in this file: {}. Counted as sold out.
 Kho {}: Dòng TOTAL ghi tồn {} thùng, cộng từng dòng chỉ được {}, lệch {}. => Warehouse {}: the TOTAL row says {} cartons in stock, the rows add up to {}, a gap of {}.
 File {}: Dòng TOTAL ghi tồn {} thùng, cộng từng dòng chỉ được {}, lệch {}. => File {}: the TOTAL row says {} cartons in stock, the rows add up to {}, a gap of {}.
