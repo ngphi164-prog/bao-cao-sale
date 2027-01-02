@@ -151,10 +151,8 @@ function loiKho(kho, ngay, x, truoc) {
   if (!x?.d || x.ep) return [];
   const rs = dongKho(kho, x.d), c = f => rs.reduce((a, r) => a + r[f], 0), w = v => f0.format(v), ra = [], t = x.tong, tuTinh = rs.some(r => r.dem || r.tinh), sai = (a, b, nho = 50, tl = .05) => Math.abs(a - b) > Math.max(nho, tl * Math.max(Math.abs(a), Math.abs(b)));
   const lien = truoc && kho === GIAO && truoc.ngay === (x.tu || luiNgay(ngay, -1)), q = truoc ? dongKho(kho, truoc.x.d) : [], cuTon = q.reduce((a, r) => a + r.cuoi, 0);
-  if (t) for (const [ten, co, f] of kho === GIAO ? [['tồn đầu', t[0], 'dau'], ['nhập', t[1], 'nhap'], ...(tuTinh ? [] : [['xuất', t[2], 'xuat'], ['tồn cuối', t[3], 'cuoi']])] : t[0] ? [['tồn', t[0], 'cuoi']] : []) if (sai(co, c(f))) {
-    const mat = f === 'dau' && truoc && cachNgay(truoc.ngay, ngay) <= 3 ? [...gom(q, r => r.cuoi)].filter(([k, v]) => v >= 20 && !rs.some(r => r.ten === k && (r.dau || r.nhap || r.cuoi))).sort((a, b) => b[1] - a[1]) : [];
-    ra.push('Dòng TOTAL ghi ' + ten + ' ' + w(co) + ' thùng, cộng từng dòng chỉ được ' + w(c(f)) + ', lệch ' + w(Math.abs(co - c(f))) + '.' + (mat.length ? ' Các mã sáng ' + ngan(truoc.ngay) + ' còn hàng mà file này không có dòng nào: ' + mat.slice(0, 6).map(([k, v]) => k + ' (' + w(v) + ')').join(', ') + '.' : ''));
-  }
+  /* Dòng TOTAL của kho giao hàng hay cộng sai nên không xét, lấy số từng mã. Kho lạnh thì vẫn so. */
+  if (t?.[0] && kho !== GIAO && sai(t[0], c('cuoi'))) ra.push('Dòng TOTAL ghi tồn ' + w(t[0]) + ' thùng, cộng từng dòng chỉ được ' + w(c('cuoi')) + ', lệch ' + w(Math.abs(t[0] - c('cuoi'))) + '.');
   if (c('cuoi') < .5 && Math.max(c('dau'), cuTon) >= 50) ra.push('Tồn sáng ' + ngan(ngay) + ' bằng 0 ở mọi dòng, trong khi trước đó còn ' + w(Math.max(c('dau'), cuTon)) + ' thùng. Có thể kho chưa điền số tồn.');
   else { if (lien && sai(c('dau'), cuTon, 100)) ra.push('Sáng ' + ngan(truoc.ngay) + ' kho còn ' + w(cuTon) + ' thùng, file này lại tính từ ' + w(c('dau')) + '.');
     const phai = c('dau') + c('nhap') - c('xuat'); if (!tuTinh && sai(phai, c('cuoi'), 100)) ra.push('Tồn đầu cộng nhập trừ xuất được ' + w(phai) + ' thùng, file ghi còn ' + w(c('cuoi')) + '.'); }
@@ -171,14 +169,17 @@ function xetKho(p, cu, homNay) {
   if (!nang.length && p.moi < homNay) for (const d of n) { const x = cu.get(d)?.k?.[p.kho], c = (y, k) => dongKho(p.kho, y.d).reduce((a, r) => a + r[k], 0); if (!x || x.moi > p.moi) continue; const a = c(x, 'cuoi'), b = c(p.ngay[d], 'cuoi'); if (Math.abs(a - b) > Math.max(100, .05 * Math.max(a, b))) { nang.push('File không có số sáng ' + ngan(homNay) + ', lại đổi tồn sáng ' + ngan(d) + ' từ ' + f0.format(a) + ' thành ' + f0.format(b) + ' thùng. Có thể chọn nhầm file.'); break; } }
   if (nang.length && p.bo.length) nang.push('Dòng app không tính là hàng bán: ' + p.bo.slice(0, 5).join(', ') + '.');
   const y = x => JSON.stringify([x?.d, x?.tong || null]), khongMoi = p.moi < homNay && n.every(d => { const x = cu.get(d)?.k?.[p.kho]; return x && (y(x) === y(p.ngay[d]) || x.moi > p.moi); });
+  /* Mã hôm trước còn nhiều mà hôm nay không có dòng nào: có thể bán hết, có thể sót dòng. Chỉ nhắc. */
+  const mat = p.kho === GIAO && truocCua(p.moi);
   /* Kho lạnh có hôm điền tồn đúng mà quên số xuất: số tồn vẫn dùng được nên chỉ nhắc. */
   const nhe = [], t = p.kho === GIAO ? null : truocCua(p.moi); if (t && cachNgay(t.ngay, p.moi) <= 3) { const c = (y, f) => dongKho(p.kho, y.d).reduce((a, r) => a + r[f], 0), a = c(t.x, 'cuoi'), b = c(p.ngay[p.moi], 'dau'); if (Math.abs(a - b) > Math.max(100, .05 * Math.max(a, b))) nhe.push('Kho ' + p.kho + ' sáng ' + ngan(t.ngay) + ' còn ' + f0.format(a) + ' thùng, sáng ' + ngan(p.moi) + ' còn ' + f0.format(c(p.ngay[p.moi], 'cuoi')) + ' mà số nhập xuất không giải thích đủ. Có thể kho quên ghi nhập hoặc xuất.'); }
+  if (mat && cachNgay(mat.ngay, p.moi) <= 3) { const nay = new Set(dongKho(GIAO, p.ngay[p.moi].d).map(r => r.ten)), ds = [...gom(dongKho(GIAO, mat.x.d), r => r.cuoi)].filter(([k, v]) => v >= 20 && !nay.has(k)).sort((a, b) => b[1] - a[1]); if (ds.length) nhe.push('Sáng ' + ngan(mat.ngay) + ' kho ' + GIAO + ' còn hàng mà file này không có dòng nào: ' + ds.slice(0, 6).map(([k, v]) => k + ' (' + f0.format(v) + ')').join(', ') + '. App tính là đã hết.'); }
   return { nhe, nang: [...new Set(nang)], khongMoi: khongMoi ? 'File này mới có số đến sáng ' + ngan(p.moi) + ', số đó app đã có rồi. Chưa có số sáng ' + ngan(homNay) + '.' : '' };
 }
 /* Kể lại đã đọc được gì từ một file kho, sau khi ghép. */
 function keKho(p, homNay = '') {
   const x = p.ngay[p.moi], dem = chiDem(p.kho, x.d), rs = dongKho(p.kho, x.d), cong = i => rs.reduce((a, r) => a + r[i === 9 ? 'cuoi' : 'xuat'], 0), n = Object.keys(p.ngay).sort(), t = x.tong, w = v => f0.format(v), ra = [];
-  if (p.kho === GIAO) { ra.push('Kho ' + p.kho + ', kiểm sáng ' + ngan(p.moi) + ': còn ' + w(cong(9)) + ' thùng, xuất ' + w(cong(8)) + ' thùng.'); if (dem) ra.push('File để trống số xuất và tồn cuối, app lấy cột đếm thực tế làm tồn.'); else if (trongCuoi(p.kho, x.d)) ra.push('File để trống tồn cuối, app tự tính bằng tồn đầu cộng nhập trừ xuất.'); else if (t) ra.push(Math.abs(t[3] - cong(9)) < .5 && Math.abs(t[2] - cong(8)) < .5 ? 'Tổng các dòng khớp dòng TOTAL của file.' : 'Dòng TOTAL của file ghi còn ' + w(t[3]) + ', xuất ' + w(t[2]) + ' thùng. Hỏi lại kho.'); }
+  if (p.kho === GIAO) { ra.push('Kho ' + p.kho + ', kiểm sáng ' + ngan(p.moi) + ': còn ' + w(cong(9)) + ' thùng, xuất ' + w(cong(8)) + ' thùng.'); if (dem) ra.push('File để trống số xuất và tồn cuối, app lấy cột đếm thực tế làm tồn.'); else if (trongCuoi(p.kho, x.d)) ra.push('File để trống tồn cuối, app tự tính bằng tồn đầu cộng nhập trừ xuất.'); }
   else ra.push('Kho ' + p.kho + ', ' + n.length + ' ngày từ ' + ngan(n[0]) + ' đến ' + ngan(p.moi) + '. Sáng ' + ngan(p.moi) + ' còn ' + w(cong(9)) + ' thùng.');
   if (!p.them.length && !p.sua.length) ra.push('Số không đổi so với lần nạp trước.'); else if (p.sua.length) ra.push('Kho đã sửa số của ngày ' + p.sua.slice(0, 6).map(ngan).join(', ') + (p.sua.length > 6 ? ' và ' + (p.sua.length - 6) + ' ngày khác' : '') + '.');
   if (p.stt) ra.push(p.stt + ' dòng trong file không đánh số thứ tự, app vẫn tính vì cộng vào thì khớp dòng TOTAL.');
@@ -244,7 +245,7 @@ function soat(d, kho, truoc, tu) {
   }
   const kg = {}; for (const k of KHO) {
     const ds = kho[k]; if (!ds) continue; const t = d.k[k].tong, c = ds.reduce((a, r) => a + r.cuoi, 0);
-    if (t && k === GIAO && !dem.length && !ds.some(r => r.tinh) && Math.abs(t[t.length - 1] - c) >= .5) ra.push('Kho ' + k + ': cộng từng dòng được ' + so_(c) + ' thùng, dòng tổng của file ghi ' + so_(t[t.length - 1]) + '.');
+    if (t && k !== GIAO && t[t.length - 1] && Math.abs(t[t.length - 1] - c) >= .5) ra.push('Kho ' + k + ': cộng từng dòng được ' + so_(c) + ' thùng, dòng tổng của file ghi ' + so_(t[t.length - 1]) + '.');
     for (const r of ds) { if (k !== GIAO && r.cuoi < 0) ra.push(r.ten + ' ở kho ' + k + ' đang âm ' + so_(-r.cuoi) + ' thùng.'); const x = kg[r.ten]; if (!x) kg[r.ten] = [r.kg, k]; else if (x[1] !== k && r.kg && x[0] && Math.abs(r.kg / x[0] - 1) > .05) { ra.push(r.ten + ': file ' + x[1] + ' ghi ' + so_(x[0]) + ' kg mỗi thùng, file ' + k + ' ghi ' + so_(r.kg) + ' kg.'); x[1] = k; } }
     const q = truoc?.kho[k]; if (!q || (k === GIAO ? truoc.d.ngay !== tu : cachNgay(truoc.d.ngay, d.ngay) > 3)) continue;
     const a = gom(q, r => r.cuoi), b = gom(ds, r => r.co ? 0 : r.dau); for (const ten of new Set([...a.keys(), ...b.keys()])) { const x = a.get(ten) || 0, y = b.get(ten) || 0, bo = ds.some(r => r.ten === ten && r.co); if (!bo && Math.abs(x - y) >= .5) ra.push(ten + ' ở kho ' + k + ': sáng ' + ngan(truoc.d.ngay) + ' còn ' + so_(x) + ' thùng, sáng ' + ngan(d.ngay) + ' lại tính từ ' + so_(y) + '.'); }
