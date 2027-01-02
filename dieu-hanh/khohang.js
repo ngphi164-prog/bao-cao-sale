@@ -207,12 +207,15 @@ function soat(d, kho, truoc, tu) {
   }
   return ra;
 }
-/* Gộp một ngày thành nhóm: sáu nhóm hàng chính rồi hàng khác. Trong mỗi phần, tồn nhiều đứng trước; bằng nhau thì bán nhiều đứng trước. */
+/* Gộp một ngày thành nhóm: chinh là sáu nhóm hàng chính, tat là mọi nhóm. Trong mỗi phần, tồn nhiều đứng trước; bằng nhau thì bán nhiều đứng trước. */
 const XEP = (a, b) => b.tong - a.tong || b.ban - a.ban || (a.ten || '').localeCompare(b.ten || '', 'vi', { numeric: true });
 function nhomKho(kq) {
   const cong = ds => { const t = { ban: 0, kgBan: 0, tong: 0, kgTon: 0, moi: 0, ton: khong(), kgKho: khong() }; for (const x of ds) { for (const k of ['ban', 'kgBan', 'tong', 'kgTon', 'moi']) t[k] += x[k]; for (const k of KHO) { t.ton[k] += x.ton[k]; t.kgKho[k] += x.kgKho[k]; } } return t; };
-  const co = x => x.tong || x.ban, chinh = CHINH.map(nhom => { const ds = kq.ds.filter(x => x.nhom === nhom && co(x)).sort(XEP); return { nhom, ds, ...cong(ds) }; }).filter(x => x.ds.length).sort(XEP), khac = kq.ds.filter(x => !CHINH.includes(x.nhom) && co(x)).sort(XEP);
-  return { chinh, tong: cong(chinh.flatMap(x => x.ds)), khac, tongKhac: cong(khac) };
+  const co = x => x.tong || x.ban, chinh = CHINH.map(nhom => { const ds = kq.ds.filter(x => x.nhom === nhom && co(x)).sort(XEP); return { nhom, ds, ...cong(ds) }; }).filter(x => x.ds.length).sort(XEP);
+  /* tat: mọi nhóm còn hàng ở ít nhất một kho; mã đã hết ở cả ba kho thì không liệt kê nhưng số xuất vẫn nằm trong dòng cộng. */
+  const m = new Map(); for (const x of kq.ds) if (co(x)) (m.get(x.nhom) || m.set(x.nhom, []).get(x.nhom)).push(x);
+  const tat = [...m].map(([nhom, a]) => ({ nhom, ...cong(a), ds: a.filter(x => x.tong > .05).sort(XEP) })).filter(x => x.ds.length).sort((a, b) => (a.nhom === 'Khác') - (b.nhom === 'Khác') || XEP(a, b));
+  return { chinh, tong: cong(chinh.flatMap(x => x.ds)), tat, tongTat: cong(kq.ds.filter(co)) };
 }
 /* Bán lô tới hạn trước, theo sức bán kg mỗi ngày của nhóm: tới hạn thì còn dư bao nhiêu. con = số ngày bán được, tính cả hôm nay và ngày hạn. */
 function duHan(lo, nhip, ngay) {
@@ -236,7 +239,7 @@ function tonMoiNgay(q, den, so = 4) {
     if (ra.length === so) break;
     const x = q.theo.get(d), y = x.tinhBan ? null : [...q.theo.values()].find(z => z.tinhBan && z.tu === d);
     if (x.thieu.some(k => k !== GIAO) || (!x.tinhBan && !y)) { bo.unshift({ ngay: d, thieu: KHO.filter(k => x.thieu.includes(k) || (k === GIAO && !x.tinhBan)) }); continue; }
-    const m = new Map(), cong = (ten, nhom, sl, kg) => { if (!sl || !CHINH.includes(nhom)) return; for (const k of ['|' + nhom, '|', ten]) { const o = m.get(k) || m.set(k, { ten, nhom, sl: 0, kg: 0 }).get(k); o.sl += sl; o.kg += kg; } };
+    const m = new Map(), cong = (ten, nhom, sl, kg) => { if (!sl) return; for (const k of ['|' + nhom, '|', ten]) { const o = m.get(k) || m.set(k, { ten, nhom, sl: 0, kg: 0 }).get(k); o.sl += sl; o.kg += kg; } };
     for (const r of x.ds) { if (x.tinhBan) cong(r.ten, r.nhom, r.tong, r.kgTon); else for (const k of LANH) cong(r.ten, r.nhom, r.ton[k], r.kgKho[k]); }
     if (y) for (const r of y.mo) cong(r.ten, r.nhom, r.sl, r.kg);
     ra.unshift({ ngay: d, m, tuFile: y ? y.ngay : null });
