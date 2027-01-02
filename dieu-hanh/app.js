@@ -507,7 +507,7 @@ function bangKho(ds, x, tong) {
   const dong = (y, nhom) => { const t = kg ? y.kgKho : y.ton, phu = nhom && !kg ? k => k > .05 ? `<span class="mo">${tan(k)}</span>` : '' : () => '', d = nhom ? du(y) : null;
     return (nhom ? `<td>${sl(kg ? y.kgTon : y.tong)}${phu(y.kgTon)}</td>` : o(kg ? y.kgTon : y.tong)) + KH.KHO.map(k => x.thieu.includes(k) ? '<td class="mo">–</td>' : o(t[k])).join('') + `<td class="dub">${duNgay(d)}</td>`; };
   const quy = y => y.nhom === 'Nho mẫu đơn' || !y.kg || /kg\b/i.test(y.ten) ? '' : `<span class="mo">${f3.format(y.kg)} kg${y.nhom === 'Dâu tây' && y.goi ? ', ' + y.goi + ' hộp' : ''}</span>`;
-  return `<div class="scroll"><table class="khot"><thead><tr><th class="name">${kg ? 'Kg' : 'Thùng'}</th><th>Tổng<br>tồn</th>${KH.KHO.map(k => `<th>${esc(k)}</th>`).join('')}<th class="dub">Đủ bán</th></tr></thead><tbody>${ds.map(n => `<tr class="nhomk"${ctr({ l: 'kho', k: '|' + n.nhom })}><td class="name">${hinh(n.nhom)}${esc(tenNhomK(n.nhom))}${du(n) == null ? '' : `<span class="mo dtc">đủ ${duNgay(du(n))}</span>`}</td>${dong(n, true)}</tr>${xep(n.ds).map(y => `<tr${ctr({ l: 'kho', k: y.ten })}><td class="name">${tenKho(y.ten, y)}${kg ? '' : quy(y)}</td>${dong(y)}</tr>`).join('')}`).join('') + `<tr class="tong"${ctr({ l: 'kho', k: '|' })}><td class="name">Cộng ${ds.length} nhóm</td>${dong({ ...tong, nhom: '' }, true)}</tr>`}</tbody></table></div>`;
+  return `<div class="scroll"><table class="khot"><thead><tr><th class="name">${kg ? 'Kg' : 'Thùng'}</th><th>Tổng<br>tồn</th>${KH.KHO.map(k => `<th>${esc(k)}</th>`).join('')}<th class="dub">Đủ bán</th></tr></thead><tbody>${ds.map(n => `<tr class="nhomk"${ctr({ l: 'kho', k: '|*' + n.nhom })}><td class="name">${hinh(n.nhom)}${esc(tenNhomK(n.nhom))}${du(n) == null ? '' : `<span class="mo dtc">đủ ${duNgay(du(n))}</span>`}</td>${dong(n, true)}</tr>${xep(n.ds).map(y => `<tr${ctr({ l: 'kho', k: y.ten })}><td class="name">${tenKho(y.ten, y)}${kg ? '' : quy(y)}</td>${dong(y)}</tr>`).join('')}`).join('') + `<tr class="tong"${ctr({ l: 'kho', k: '|*' })}><td class="name">Cộng ${ds.length} nhóm</td>${dong({ ...tong, nhom: '' }, true)}</tr>`}</tbody></table></div>`;
 }
 /* Tồn cả ba nơi lúc 8 giờ sáng, 4 ngày gần nhất. Đủ bán quá DUDO ngày thì tô đỏ. */
 const DUDO = 4;
@@ -574,8 +574,8 @@ function veBaKho(q, n, x, g) {
   for (const [k, v] of gopC(c => c.kho)) ghi_.push(k + ' chuyển ' + sl(v) + ' thùng sang kho ' + KH.GIAO + ', kể cả hàng khác.');
   for (const y of x.ds) if (y.thang > 0) ghi_.push('Kho lạnh xuất ' + sl(y.thang) + ' thùng ' + y.ten + ' nhưng ' + KH.GIAO + ' không ghi nhận, app tính là giao thẳng cho khách.');
   for (const [k, d] of Object.entries(x.cu)) ghi_.push('Ngày này không có số của kho ' + k + ', app dùng số sáng ' + ngan(d) + '.');
-  ghi_.push('Hiện mọi mặt hàng còn ở ít nhất một kho, hết ở cả ba kho thì không hiện. Xếp theo tổng tồn, lớn trước nhỏ sau.', 'Đủ bán tính theo sức bán bình quân 7 ngày gần nhất trong sổ Misa.');
-  return `<section class="cach" id="bakho"><div class="dautm"><h2>Bảng tồn kho sáng ${ngan(n)}</h2>${nutChon('kdo', S.kdo, [['thung', 'Thùng'], ['kg', 'Kg']])}</div>${bangKho(g.tat, x, g.tongTat)}<ul class="ghi">${ghi_.map(y => `<li>${esc(y)}</li>`).join('')}</ul></section>
+  ghi_.push('Hiện hàng đang có ở hai kho lạnh, và hàng đã xuất hết về kho ' + KH.GIAO + ' mà chưa bán hết. Hàng nhập thẳng về ' + KH.GIAO + ' xem ở thẻ Kho ' + KH.GIAO + '. Xếp theo tổng tồn, lớn trước nhỏ sau.', 'Đủ bán tính theo sức bán bình quân 7 ngày gần nhất trong sổ Misa.');
+  return `<section class="cach" id="bakho"><div class="dautm"><h2>Bảng tồn kho sáng ${ngan(n)}</h2>${nutChon('kdo', S.kdo, [['thung', 'Thùng'], ['kg', 'Kg']])}</div>${bangKho(g.ba, x, g.tongBa)}<ul class="ghi">${ghi_.map(y => `<li>${esc(y)}</li>`).join('')}</ul></section>
   ${tonTheoNgay(q, n)}`;
 }
 function veKho() {

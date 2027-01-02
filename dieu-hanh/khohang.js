@@ -165,7 +165,7 @@ function tinhKho(ds) {
   // xe đi trong đêm hoặc kho lạnh nghỉ Chủ nhật: hàng ra hôm trước, kho giao hàng ghi nhận hôm sau (và ngược lại)
   n.forEach((d, i) => { if (kho[i][GIAO]) for (const j of [i - 1, i + 1]) if (kho[j]?.[GIAO] && Math.abs(cachNgay(n[i].ngay, n[j].ngay)) <= 2) hai(i, j); });
   const soNgay = new Map(); for (const x of kho) for (const r of x[GIAO] || []) if (r.lo && r.han) { const k = cachNgay(r.lo, r.han); soNgay.set(r.ten, k); soNgay.set('|' + r.nhom, k); }
-  const theo = new Map();
+  const theo = new Map(), quaLanh = new Set(), loLanh = new Map(), chuMa = t => t.toLowerCase().split(/[^\p{L}]+/u).filter(w => w.length > 3 && w !== 'size');
   n.forEach((d, i) => {
     const m = new Map(), lo = new Map(), cu = {}, thieu = [], co4 = !!kho[i][GIAO];
     const lay = r => m.get(r.ten) || m.set(r.ten, { ten: r.ten, nhom: r.nhom, kg: r.kg, goi: r.goi, ton: khong(), tong: 0, kgTon: 0, kgKho: khong(), dau: 0, ban: 0, kgBan: 0, thang: 0, moi: 0 }).get(r.ten);
@@ -180,6 +180,10 @@ function tinhKho(ds) {
     }
     if (co4) { for (const r of ra[i]) if (r.sl) { const x = m.get(r.ten); x.thang += r.sl; x.ban += r.sl; x.kgBan += r.sl * x.kg; } for (const [ten, q] of vao[i]) if (q) m.get(ten).moi += q; }
     const tu = d.k[GIAO]?.tu || luiNgay(d.ngay, -1), kq = { ngay: d.ngay, tu, den: luiNgay(d.ngay, -1), co: KHO.filter(k => kho[i][k]), cu, thieu, tinhBan: co4, giao: kho[i][GIAO] || [], dem: !!kho[i][GIAO]?.some(r => r.dem), ds: [...m.values()].filter(x => x.tong || x.ban || x.moi || x.dau), lo: [...lo.values()], chuyen: chuyen[i], mo: co4 ? kho[i][GIAO].filter(r => r.dau).map(r => ({ ten: r.ten, nhom: r.nhom, sl: r.dau, kg: r.dau * r.kg })) : [], file: Object.fromEntries(Object.entries(d.k).map(([k, x]) => [k, x.file || ''])) };
+    /* Hàng từ kho lạnh: tên đang hoặc từng nằm ở kho lạnh. Kho giao hàng có khi ghi tên khác thì nhận theo cùng nhóm, cùng ngày về, cùng giống. */
+    for (const k of LANH) for (const r of kho[i][k] || []) { quaLanh.add(r.ten); if (r.lo) { const a = r.nhom + '|' + r.lo, w = loLanh.get(a) || loLanh.set(a, new Set()).get(a); for (const y of chuMa(r.ten)) w.add(y); } }
+    for (const r of kho[i][GIAO] || []) if (r.lo && !quaLanh.has(r.ten)) { const w = loLanh.get(r.nhom + '|' + r.lo); if (w && chuMa(r.ten).some(y => w.has(y))) quaLanh.add(r.ten); }
+    kq.tuLanh = new Set(kq.ds.filter(x => quaLanh.has(x.ten)).map(x => x.ten));
     kq.soat = soat(d, kho[i], i ? { d: n[i - 1], kho: kho[i - 1] } : null, tu); theo.set(d.ngay, kq);
   });
   const ngay = n.map(d => d.ngay), coGiao = ngay.filter(x => theo.get(x).tinhBan);
@@ -212,10 +216,12 @@ const XEP = (a, b) => b.tong - a.tong || b.ban - a.ban || (a.ten || '').localeCo
 function nhomKho(kq) {
   const cong = ds => { const t = { ban: 0, kgBan: 0, tong: 0, kgTon: 0, moi: 0, ton: khong(), kgKho: khong() }; for (const x of ds) { for (const k of ['ban', 'kgBan', 'tong', 'kgTon', 'moi']) t[k] += x[k]; for (const k of KHO) { t.ton[k] += x.ton[k]; t.kgKho[k] += x.kgKho[k]; } } return t; };
   const co = x => x.tong || x.ban, chinh = CHINH.map(nhom => { const ds = kq.ds.filter(x => x.nhom === nhom && co(x)).sort(XEP); return { nhom, ds, ...cong(ds) }; }).filter(x => x.ds.length).sort(XEP);
-  /* tat: mọi nhóm còn hàng ở ít nhất một kho; mã đã hết ở cả ba kho thì không liệt kê nhưng số xuất vẫn nằm trong dòng cộng. */
-  const m = new Map(); for (const x of kq.ds) if (co(x)) (m.get(x.nhom) || m.set(x.nhom, []).get(x.nhom)).push(x);
-  const tat = [...m].map(([nhom, a]) => ({ nhom, ...cong(a), ds: a.filter(x => x.tong > .05).sort(XEP) })).filter(x => x.ds.length).sort((a, b) => (a.nhom === 'Khác') - (b.nhom === 'Khác') || XEP(a, b));
-  return { chinh, tong: cong(chinh.flatMap(x => x.ds)), tat, tongTat: cong(kq.ds.filter(co)) };
+  /* ba: hàng đang hoặc từng nằm ở kho lạnh, còn ở ít nhất một kho. tat: thêm sáu nhóm chính nhập thẳng về kho giao hàng.
+     Mã đã hết ở cả ba kho thì không liệt kê nhưng số xuất vẫn nằm trong dòng cộng. */
+  const gop = ds => { const m = new Map(); for (const x of ds) (m.get(x.nhom) || m.set(x.nhom, []).get(x.nhom)).push(x);
+    return [...m].map(([nhom, a]) => ({ nhom, ...cong(a), ds: a.filter(x => x.tong > .05).sort(XEP) })).filter(x => x.ds.length).sort((a, b) => (a.nhom === 'Khác') - (b.nhom === 'Khác') || XEP(a, b)); };
+  const ba = kq.ds.filter(x => co(x) && kq.tuLanh.has(x.ten)), tat = kq.ds.filter(x => co(x) && (kq.tuLanh.has(x.ten) || CHINH.includes(x.nhom)));
+  return { chinh, tong: cong(chinh.flatMap(x => x.ds)), ba: gop(ba), tongBa: cong(ba), tat: gop(tat), tongTat: cong(tat) };
 }
 /* Bán lô tới hạn trước, theo sức bán kg mỗi ngày của nhóm: tới hạn thì còn dư bao nhiêu. con = số ngày bán được, tính cả hôm nay và ngày hạn. */
 function duHan(lo, nhip, ngay) {
@@ -239,7 +245,7 @@ function tonMoiNgay(q, den, so = 4) {
     if (ra.length === so) break;
     const x = q.theo.get(d), y = x.tinhBan ? null : [...q.theo.values()].find(z => z.tinhBan && z.tu === d);
     if (x.thieu.some(k => k !== GIAO) || (!x.tinhBan && !y)) { bo.unshift({ ngay: d, thieu: KHO.filter(k => x.thieu.includes(k) || (k === GIAO && !x.tinhBan)) }); continue; }
-    const m = new Map(), cong = (ten, nhom, sl, kg) => { if (!sl) return; for (const k of ['|' + nhom, '|', ten]) { const o = m.get(k) || m.set(k, { ten, nhom, sl: 0, kg: 0 }).get(k); o.sl += sl; o.kg += kg; } };
+    const m = new Map(), cong = (ten, nhom, sl, kg) => { if (!sl || !(CHINH.includes(nhom) || q.theo.get(den)?.tuLanh.has(ten))) return; for (const k of ['|' + nhom, '|', ten]) { const o = m.get(k) || m.set(k, { ten, nhom, sl: 0, kg: 0 }).get(k); o.sl += sl; o.kg += kg; } };
     for (const r of x.ds) { if (x.tinhBan) cong(r.ten, r.nhom, r.tong, r.kgTon); else for (const k of LANH) cong(r.ten, r.nhom, r.ton[k], r.kgKho[k]); }
     if (y) for (const r of y.mo) cong(r.ten, r.nhom, r.sl, r.kg);
     ra.unshift({ ngay: d, m, tuFile: y ? y.ngay : null });
