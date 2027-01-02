@@ -71,24 +71,26 @@ function docGiao(s) {
   for (const r of s.dong.slice(0, h)) for (const x of r) { const c = sach(x), m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(c); if (!m || ngay) continue; ngay = iso(+m[3], +m[2], +m[1]);
     const k = /([A-Z]{3})[A-Z]*\s*(\d{1,2})\s*[~–-]/i.exec(c), t = k ? THANG.indexOf(k[1].toUpperCase()) : -1; if (t >= 0) { const a = iso(+m[3] - (t === 11 && +m[2] === 1 ? 1 : 0), t + 1, +k[2]), c_ = cachNgay(a, ngay); if (c_ >= 1 && c_ <= 7) tu = a; } }
   if (!ngay) throw new Error('File kho ' + GIAO + ' không ghi ngày kiểm kê ở đầu bảng.');
-  const d = [], tong = []; let muc = '';
+  const d = [], tong = [], khongStt = [], bo = []; let muc = '';
   for (const r of s.dong.slice(h + 1)) {
     const goc = sach(r[iTen]); if (!goc) continue;
     if (/^total/i.test(goc)) { tong.push(so(r[iDau]), so(r[iNhap]), so(r[iXuat]), so(r[iCuoi])); break; }
-    if (typeof r[0] !== 'number') { if (r.slice(iTen + 1).every(x => x == null)) muc = /^(estore|for )/i.test(goc) ? goc : ''; continue; }
-    const i = goc.lastIndexOf(' - '), duoi = i > 0 ? goc.slice(i + 3) : '', nguon = duoi && !/\d\s*(kg|g|pcs?|box)/i.test(duoi) ? duoi : '', x = maHang(nguon ? goc.slice(0, i) : goc); if (!x) continue;
+    if (typeof r[0] !== 'number') { if (r.slice(iTen + 1).every(x => x == null)) { muc = /^(estore|for )/i.test(goc) ? goc : ''; continue; } if (![iDau, iNhap, iXuat, iCuoi, iThuc].some(k => k >= 0 && so(r[k]))) continue; }
+    const i = goc.lastIndexOf(' - '), duoi = i > 0 ? goc.slice(i + 3) : '', nguon = duoi && !/\d\s*(kg|g|pcs?|box)/i.test(duoi) ? duoi : '', x = maHang(nguon ? goc.slice(0, i) : goc); if (!x) { if (so(r[iDau]) || so(r[iNhap]) || so(r[iCuoi])) bo.push(goc + ' (đầu ' + f0.format(so(r[iDau])) + ', nhập ' + f0.format(so(r[iNhap])) + ')'); continue; }
     const lo = ngayLo(r[iLo], s.he1904), max = iMax < 0 ? 0 : so(r[iMax]), han = iMax < 0 ? null : ngayLo(r[iMax + 1], s.he1904) || (lo && max ? luiNgay(lo, max) : null);
     const xuat = r[iXuat] == null ? so(r[iOut]) + (iXuat - iOut > 1 ? so(r[iOut + 1]) : 0) : so(r[iXuat]), trong = r[iCuoi] == null && r[iXuat] == null, dem = iThuc < 0 || r[iThuc] == null ? null : so(r[iThuc]);
     const y = [x.nhom, x.ten, x.kg, x.goi, lo, han, so(r[iDau]), so(r[iNhap]), xuat, so(r[iCuoi]), [nguon, muc && !nguon.toUpperCase().includes(muc.toUpperCase()) ? muc : ''].filter(Boolean).join(', '), trong && so(r[iDau]) ? 1 : 0];
     const ghi = [iGhi, iLy].map(k => k < 0 ? '' : sach(r[k])).filter(k => k && k !== '-' && k !== '0').join(', ').slice(0, 160); if (dem != null && !trong && dem !== y[9]) y.push(dem); if (ghi) { if (y.length === 12) y.push(null); y.push(ghi); }
-    if (y[6] || y[7] || y[8] || y[9]) d.push(y);
+    if (y[6] || y[7] || y[8] || y[9]) (typeof r[0] === 'number' ? d : khongStt).push(y);
   }
+  /* Dòng có số mà không đánh số thứ tự: là hàng thật khi cộng thêm vào thì khớp dòng TOTAL hơn, còn lại là dòng cộng nhỏ. */
+  const lech = ds => [6, 7].reduce((a, k, i) => a + Math.abs(ds.reduce((b, y) => b + y[k], 0) - (tong[i] || 0)), 0), lay = khongStt.length && (!tong.length || lech([...d, ...khongStt]) < lech(d)); if (lay) d.push(...khongStt); else for (const y of khongStt) bo.push(y[1]);
   if (!d.length) throw new Error('File kho ' + GIAO + ' không có dòng hàng nào.');
-  return { kho: GIAO, ngay: { [ngay]: { d, tong: tong.length ? tong : null, ...(tu && tu !== luiNgay(ngay, -1) ? { tu } : {}) } } };
+  return { kho: GIAO, bo, ...(lay ? { stt: khongStt.length } : {}), ngay: { [ngay]: { d, tong: tong.length ? tong : null, ...(tu && tu !== luiNgay(ngay, -1) ? { tu } : {}) } } };
 }
 
 /* Bảng của kho lạnh: mỗi ngày một khối cột, trong khối là nhập từng tàu, xuất từng tàu + Total, tồn từng tàu + Total. */
-const KHOI = /^\s*(\d{1,2})-(\d{1,2})-(\d{4})(?!\d)/;
+const KHOI = /^\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{4})(?!\d)/, COTHANG = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|th[áa]ng|ng[àa]y/i;
 /* Cột xuất bắt đầu từ đâu: tổng các cột từ đó tới cột Total phải đúng bằng Total ở mọi dòng. doan = chỗ đoán theo số tàu của phần tồn. */
 function chiaCot(hang, dau, tx, doan) {
   const co = hang.filter(([r]) => r[tx] != null && r.slice(dau, tx + 1).some(v => typeof v === 'number' && v)), dung = c => co.every(([r]) => { let t = 0; for (let i = c; i < tx; i++) t += so(r[i]); return Math.abs(t - so(r[tx])) < .001; });
@@ -104,9 +106,10 @@ const suaNam = (ds, homNay) => { const sau = n => +n.slice(0, 4) + 1 + n.slice(4
 function docNgang(s, tenFile, homNay) {
   const iN = s.dong.findIndex((r, i) => i < 8 && r.some(x => ngayKhoi(x, s.he1904, homNay))); if (iN < 0) return null;
   const iV = s.dong.findIndex((r, i) => i > iN && i < iN + 6 && r.filter(x => /^total$/i.test(sach(x))).length), iTen = s.dong.slice(iN, iN + 4).map(r => r.findIndex(x => /^tên hàng/i.test(sach(x)))).find(i => i >= 0) ?? 2; if (iV < 0) return null;
-  const rong = Math.max(...s.dong.slice(iN, iV + 1).map(r => r.length)), dau = []; s.dong[iN].forEach((x, c) => { const n = ngayKhoi(x, s.he1904, homNay); if (n) dau.push([n, c]); }); const namCu = suaNam(dau, homNay);
+  const rong = Math.max(...s.dong.slice(iN, iV + 1).map(r => r.length)), dau = []; s.dong[iN].forEach((x, c) => { const n = ngayKhoi(x, s.he1904, homNay); if (n) dau.push([n, c]); }); const namCu = suaNam(dau, homNay), ngayLa = s.dong[iN].filter((x, c) => c > dau[0][1] && !ngayKhoi(x, s.he1904, homNay) && (typeof x === 'string' ? /\d{1,2}\s*[-/.]\s*\d{1,2}/.test(x) || /\d/.test(x) && COTHANG.test(x) : typeof x === 'number' && x > 40000 && x < 60000)).map(x => typeof x === 'number' ? ngan(ngayLo(x, s.he1904) || '') + '.' + (ngayLo(x, s.he1904) || '').slice(0, 4) : sach(x).slice(0, 30));
   const V = s.dong[iV], laTong = c => /^total$/i.test(sach(V[c])), khoi = [];
   for (const [i, [n, c]] of dau.entries()) { const cuoi = (dau[i + 1]?.[1] ?? rong) - 1, t = []; for (let k = c; k <= cuoi; k++) if (laTong(k)) t.push(k); const truoc = khoi[khoi.length - 1]; if (truoc && truoc.n === n && !truoc.t.length) { truoc.t = t; truoc.cuoi = cuoi; } else khoi.push({ n, c, cuoi, t }); }
+  const thieuTong = khoi.filter(k => !k.t.length && k.n <= homNay).map(k => k.n);
   const moi = khoi.filter(k => k.t.length).reduce((a, k) => k.n > a ? k.n : a, ''); if (!moi) return null;
   const hang = [], tongD = s.dong.findIndex((r, i) => i > iV && r.slice(0, iTen + 1).some(x => /^(total|tổng)/i.test(sach(x))));
   s.dong.forEach((r, i) => { if (i <= iV + 1 || i === tongD) return; const x = maHang(r[iTen]); if (x) hang.push([r, x]); });
@@ -123,24 +126,54 @@ function docNgang(s, tenFile, homNay) {
   /* Của kho nào: xem tên sheet, rồi chữ trong bảng, rồi tên file. */
   const la = x => { const a = LANH.filter(k => new RegExp('(^|[^a-z])' + k + '([^a-z]|$)', 'i').test(x)); return a.length === 1 ? a[0] : null; }, kho = la(sach(s.ten)) || LANH.find(k => k.length > 3 && s.dong.some(r => r.slice(0, iTen + 1).some(x => typeof x === 'string' && la(x) === k))) || la(sach(tenFile));
   const ra = {}; for (const n in ngay) { const d = [...ngay[n].m.values()]; for (const y of d) y[6] = y[9] + y[8] - y[7]; ra[n] = { d, tong: ngay[n].tong }; }
-  return { kho, moi, ngay: ra, ...(namCu.length ? { namCu } : {}) };
+  return { kho, moi, ngay: ra, ngayLa, thieuTong: thieuTong.filter(n => n > moi), ...(namCu.length ? { namCu } : {}) };
 }
 /* Đọc mọi sheet giống file kho, nên một file gộp cả ba kho cũng đọc được. File có sheet của năm cũ thì mỗi kho chỉ lấy sheet mới nhất. */
 function docKho(sheets, tenFile = '', homNay = '9999-12-31') {
-  const ra = new Map(); let la = ''; const bo = p => { for (const n in p.ngay) if (n > homNay) delete p.ngay[n]; return Object.keys(p.ngay).length; };
+  const ra = new Map(); let la = ''; const bo = p => { p.sauNay = []; for (const n in p.ngay) if (n > homNay) { if (p.ngay[n].d.some(r => r[9])) p.sauNay.push(n); delete p.ngay[n]; } return Object.keys(p.ngay).length; };
   for (const s of sheets) { const p = docGiao(s) || docNgang(s, tenFile, homNay); if (!p) continue; const xa = Object.keys(p.ngay).sort().pop(); if (!bo(p)) throw new Error('File kho ghi ngày ' + ngan(xa) + ' ở tương lai. Kiểm tra lại ngày ở đầu bảng rồi nạp lại.'); const n = Object.keys(p.ngay).sort().pop(), c = ra.get(p.kho); if (!p.kho) { if (n > la) la = n; } else if (p.kho === GIAO && c) Object.assign(c.ngay, p.ngay); else if (!c || n > Object.keys(c.ngay).sort().pop()) ra.set(p.kho, p); }
   if (la && ![...ra.values()].some(p => cachNgay(la, Object.keys(p.ngay).sort().pop()) > 31)) throw new Error('App chưa biết file này của kho nào. Đổi tên file cho có chữ ' + LANH.join(' hoặc ') + ' rồi nạp lại.');
-  return [...ra.values()].map(p => ({ kho: p.kho, ngay: p.ngay, ...(p.namCu ? { namCu: p.namCu } : {}), moi: Object.keys(p.ngay).sort().pop() }));
+  return [...ra.values()].map(p => ({ sauNay: p.sauNay || [], ngayLa: p.ngayLa || [], thieuTong: p.thieuTong || [], bo: p.bo || [], stt: p.stt || 0, kho: p.kho, ngay: p.ngay, ...(p.namCu ? { namCu: p.namCu } : {}), moi: Object.keys(p.ngay).sort().pop() }));
 }
 /* Ghép phần vừa đọc vào sổ kho đang có (Map ngày -> mục). Trả về đúng những ngày có số thay đổi.
    File cũ hơn file đã nạp thì không đè lên số mới hơn. Ghi vào từng phần: them = ngày mới, sua = ngày kho đã sửa số. */
 function ghepKho(cu, phan, luc) {
   const moi = new Map(), y = x => JSON.stringify([x.d, x.tong || null, x.tu || null]);
   for (const p of phan) { p.them = []; p.sua = []; for (const n in p.ngay) {
-    const goc = moi.get(n) || cu.get(n) || { ngay: n, k: {} }, x = goc.k?.[p.kho]; if (x && (y(x) === y(p.ngay[n]) || x.moi > p.moi)) continue;
-    (x ? p.sua : p.them).push(n); moi.set(n, { ...goc, ngay: n, luc, k: { ...goc.k, [p.kho]: { ...p.ngay[n], file: p.file || '', luc, moi: p.moi } } });
+    const goc = moi.get(n) || cu.get(n) || { ngay: n, k: {} }, x = goc.k?.[p.kho]; if (x && (y(x) === y(p.ngay[n]) && !(p.ep && n === p.moi && !x.ep) || x.moi > p.moi)) continue;
+    (x ? p.sua : p.them).push(n); moi.set(n, { ...goc, ngay: n, luc, k: { ...goc.k, [p.kho]: { ...p.ngay[n], ...(p.ep && n === p.moi ? { ep: 1 } : {}), file: p.file || '', luc, moi: p.moi } } });
   } }
   return [...moi.values()].sort((a, b) => a.ngay < b.ngay ? -1 : 1);
+}
+/* Lỗi trong số của một kho ở một sáng, nặng tới mức không được đem tính kế hoạch. x = mục đã lưu hoặc vừa đọc, truoc = { ngay, x } lần kiểm liền trước của kho đó.
+   Ngưỡng lấy từ số thật: các file đúng lệch dòng tổng nhiều nhất 2%, tồn đầu lệch tồn cuối hôm trước nhiều nhất 3%. */
+function loiKho(kho, ngay, x, truoc) {
+  if (!x?.d || x.ep) return [];
+  const rs = dongKho(kho, x.d), c = f => rs.reduce((a, r) => a + r[f], 0), w = v => f0.format(v), ra = [], t = x.tong, tuTinh = rs.some(r => r.dem || r.tinh), sai = (a, b, nho = 50, tl = .05) => Math.abs(a - b) > Math.max(nho, tl * Math.max(Math.abs(a), Math.abs(b)));
+  const lien = truoc && kho === GIAO && truoc.ngay === (x.tu || luiNgay(ngay, -1)), q = truoc ? dongKho(kho, truoc.x.d) : [], cuTon = q.reduce((a, r) => a + r.cuoi, 0);
+  if (t) for (const [ten, co, f] of kho === GIAO ? [['tồn đầu', t[0], 'dau'], ['nhập', t[1], 'nhap'], ...(tuTinh ? [] : [['xuất', t[2], 'xuat'], ['tồn cuối', t[3], 'cuoi']])] : t[0] ? [['tồn', t[0], 'cuoi']] : []) if (sai(co, c(f))) {
+    const mat = f === 'dau' && truoc && cachNgay(truoc.ngay, ngay) <= 3 ? [...gom(q, r => r.cuoi)].filter(([k, v]) => v >= 20 && !rs.some(r => r.ten === k && (r.dau || r.nhap || r.cuoi))).sort((a, b) => b[1] - a[1]) : [];
+    ra.push('Dòng TOTAL ghi ' + ten + ' ' + w(co) + ' thùng, cộng từng dòng chỉ được ' + w(c(f)) + ', lệch ' + w(Math.abs(co - c(f))) + '.' + (mat.length ? ' Các mã sáng ' + ngan(truoc.ngay) + ' còn hàng mà file này không có dòng nào: ' + mat.slice(0, 6).map(([k, v]) => k + ' (' + w(v) + ')').join(', ') + '.' : ''));
+  }
+  if (c('cuoi') < .5 && Math.max(c('dau'), cuTon) >= 50) ra.push('Tồn sáng ' + ngan(ngay) + ' bằng 0 ở mọi dòng, trong khi trước đó còn ' + w(Math.max(c('dau'), cuTon)) + ' thùng. Có thể kho chưa điền số tồn.');
+  else { if (lien && sai(c('dau'), cuTon, 100)) ra.push('Sáng ' + ngan(truoc.ngay) + ' kho còn ' + w(cuTon) + ' thùng, file này lại tính từ ' + w(c('dau')) + '.');
+    const phai = c('dau') + c('nhap') - c('xuat'); if (!tuTinh && sai(phai, c('cuoi'), 100)) ra.push('Tồn đầu cộng nhập trừ xuất được ' + w(phai) + ' thùng, file ghi còn ' + w(c('cuoi')) + '.'); }
+  return ra;
+}
+/* Xét một file vừa đọc trước khi lưu. nang = có lỗi thì không lưu; khongMoi = file đọc được nhưng không có số nào mới. */
+function xetKho(p, cu, homNay) {
+  const nang = [], n = Object.keys(p.ngay).sort(), truocCua = d => { let a = null; for (const [k, v] of [...cu, ...Object.entries(p.ngay).map(([k, v]) => [k, { k: { [p.kho]: v } }])]) if (k < d && v.k?.[p.kho] && (!a || k >= a.ngay)) a = { ngay: k, x: v.k[p.kho] }; return a; };
+  if (p.ngayLa.length) nang.push('Không đọc được ngày ở đầu cột: ' + p.ngayLa.slice(0, 3).map(x => '"' + x + '"').join(', ') + '. Số của ngày đó sẽ bị cộng lẫn sang ngày bên cạnh.');
+  if (p.thieuTong.length) nang.push('Cột ngày ' + p.thieuTong.map(ngan).join(', ') + ' không có cột Total nên không lấy được số tồn.');
+  if (p.sauNay.length && p.moi < homNay) nang.push('Có cột ghi ngày ' + p.sauNay.slice(0, 3).map(x => ngan(x) + '.' + x.slice(0, 4)).join(', ') + ', là ngày chưa tới, còn sáng ' + ngan(homNay) + ' thì không có. Có thể kho gõ nhầm ngày.');
+  if (!p.ngayLa.length) for (const d of n.slice(-7)) { const x = cu.get(d)?.k?.[p.kho]; if (d !== p.moi && x) continue; nang.push(...loiKho(p.kho, d, p.ngay[d], truocCua(d)).map(y => (n.length > 1 ? 'Ngày ' + ngan(d) + ': ' : '') + y)); }
+  /* File không có số hôm nay mà lại đổi hẳn số đã lưu của ngày cũ thì nhiều khả năng là chọn nhầm file. */
+  if (!nang.length && p.moi < homNay) for (const d of n) { const x = cu.get(d)?.k?.[p.kho], c = (y, k) => dongKho(p.kho, y.d).reduce((a, r) => a + r[k], 0); if (!x || x.moi > p.moi) continue; const a = c(x, 'cuoi'), b = c(p.ngay[d], 'cuoi'); if (Math.abs(a - b) > Math.max(100, .05 * Math.max(a, b))) { nang.push('File không có số sáng ' + ngan(homNay) + ', lại đổi tồn sáng ' + ngan(d) + ' từ ' + f0.format(a) + ' thành ' + f0.format(b) + ' thùng. Có thể chọn nhầm file.'); break; } }
+  if (nang.length && p.bo.length) nang.push('Dòng app không tính là hàng bán: ' + p.bo.slice(0, 5).join(', ') + '.');
+  const y = x => JSON.stringify([x?.d, x?.tong || null]), khongMoi = p.moi < homNay && n.every(d => { const x = cu.get(d)?.k?.[p.kho]; return x && (y(x) === y(p.ngay[d]) || x.moi > p.moi); });
+  /* Kho lạnh có hôm điền tồn đúng mà quên số xuất: số tồn vẫn dùng được nên chỉ nhắc. */
+  const nhe = [], t = p.kho === GIAO ? null : truocCua(p.moi); if (t && cachNgay(t.ngay, p.moi) <= 3) { const c = (y, f) => dongKho(p.kho, y.d).reduce((a, r) => a + r[f], 0), a = c(t.x, 'cuoi'), b = c(p.ngay[p.moi], 'dau'); if (Math.abs(a - b) > Math.max(100, .05 * Math.max(a, b))) nhe.push('Kho ' + p.kho + ' sáng ' + ngan(t.ngay) + ' còn ' + f0.format(a) + ' thùng, sáng ' + ngan(p.moi) + ' còn ' + f0.format(c(p.ngay[p.moi], 'cuoi')) + ' mà số nhập xuất không giải thích đủ. Có thể kho quên ghi nhập hoặc xuất.'); }
+  return { nhe, nang: [...new Set(nang)], khongMoi: khongMoi ? 'File này mới có số đến sáng ' + ngan(p.moi) + ', số đó app đã có rồi. Chưa có số sáng ' + ngan(homNay) + '.' : '' };
 }
 /* Kể lại đã đọc được gì từ một file kho, sau khi ghép. */
 function keKho(p, homNay = '') {
@@ -148,6 +181,7 @@ function keKho(p, homNay = '') {
   if (p.kho === GIAO) { ra.push('Kho ' + p.kho + ', kiểm sáng ' + ngan(p.moi) + ': còn ' + w(cong(9)) + ' thùng, xuất ' + w(cong(8)) + ' thùng.'); if (dem) ra.push('File để trống số xuất và tồn cuối, app lấy cột đếm thực tế làm tồn.'); else if (trongCuoi(p.kho, x.d)) ra.push('File để trống tồn cuối, app tự tính bằng tồn đầu cộng nhập trừ xuất.'); else if (t) ra.push(Math.abs(t[3] - cong(9)) < .5 && Math.abs(t[2] - cong(8)) < .5 ? 'Tổng các dòng khớp dòng TOTAL của file.' : 'Dòng TOTAL của file ghi còn ' + w(t[3]) + ', xuất ' + w(t[2]) + ' thùng. Hỏi lại kho.'); }
   else ra.push('Kho ' + p.kho + ', ' + n.length + ' ngày từ ' + ngan(n[0]) + ' đến ' + ngan(p.moi) + '. Sáng ' + ngan(p.moi) + ' còn ' + w(cong(9)) + ' thùng.');
   if (!p.them.length && !p.sua.length) ra.push('Số không đổi so với lần nạp trước.'); else if (p.sua.length) ra.push('Kho đã sửa số của ngày ' + p.sua.slice(0, 6).map(ngan).join(', ') + (p.sua.length > 6 ? ' và ' + (p.sua.length - 6) + ' ngày khác' : '') + '.');
+  if (p.stt) ra.push(p.stt + ' dòng trong file không đánh số thứ tự, app vẫn tính vì cộng vào thì khớp dòng TOTAL.');
   if (p.namCu) ra.push('File ghi nhầm năm ở ngày ' + p.namCu.map(n => ngan(n) + '.' + n.slice(0, 4)).join(', ') + ', app đã hiểu là năm nay.');
   if (p.kho !== GIAO && homNay > p.moi) ra.push('File này mới có số đến sáng ' + ngan(p.moi) + ', chưa có sáng ' + ngan(homNay) + '. Kiểm tra có chọn nhầm file cũ không.');
   return ra;
@@ -184,10 +218,16 @@ function tinhKho(ds) {
     for (const k of LANH) for (const r of kho[i][k] || []) { quaLanh.add(r.ten); if (r.lo) { const a = r.nhom + '|' + r.lo, w = loLanh.get(a) || loLanh.set(a, new Set()).get(a); for (const y of chuMa(r.ten)) w.add(y); } }
     for (const r of kho[i][GIAO] || []) if (r.lo && !quaLanh.has(r.ten)) { const w = loLanh.get(r.nhom + '|' + r.lo); if (w && chuMa(r.ten).some(y => w.has(y))) quaLanh.add(r.ten); }
     kq.tuLanh = new Set(kq.ds.filter(x => quaLanh.has(x.ten)).map(x => x.ten));
+    /* hong = số của sáng này sai hoặc thiếu kho, không đem tính kế hoạch. Kho lạnh nghỉ Chủ nhật nên thiếu số đúng ngày Chủ nhật thì vẫn dùng được. */
+    const truocCua = k => { for (let j = i - 1; j >= 0; j--) if (n[j].k[k]) return { ngay: n[j].ngay, x: n[j].k[k] }; return null; };
+    kq.loiGiao = loiKho(GIAO, d.ngay, d.k[GIAO], truocCua(GIAO)).map(y => 'File ' + GIAO + ': ' + y); const cn = new Date(d.ngay + 'T00:00:00Z').getUTCDay() === 0;
+    kq.hong = [...kq.loiGiao, ...LANH.flatMap(k => d.k[k] ? loiKho(k, d.ngay, d.k[k], truocCua(k)).map(y => 'File ' + k + ': ' + y) : cn && cu[k] ? [] : ['Chưa có số của kho ' + k + (cu[k] ? ', đang dùng tạm số sáng ' + ngan(cu[k]) : '') + '.'])];
     kq.soat = soat(d, kho[i], i ? { d: n[i - 1], kho: kho[i - 1] } : null, tu); theo.set(d.ngay, kq);
   });
-  const ngay = n.map(d => d.ngay), coGiao = ngay.filter(x => theo.get(x).tinhBan);
-  return { soNgay: Object.fromEntries([...soNgay].filter(([k]) => k[0] === '|').map(([k, v]) => [k.slice(1), v])), ngay, theo, moi: ngay[ngay.length - 1] || null, coGiao, moiGiao: coGiao[coGiao.length - 1] || null };
+  const ngay = n.map(d => d.ngay), coGiao = ngay.filter(x => theo.get(x).tinhBan), cuoi = coGiao[coGiao.length - 1] || null;
+  /* Sáng gần nhất có số dùng được, tìm lùi tối đa 4 ngày: totGiao xét riêng kho giao hàng, tot xét đủ các kho. Không có sáng nào đạt thì đành dùng sáng mới nhất. */
+  const lui = f => coGiao.filter(x => cachNgay(x, cuoi) <= 4 && !theo.get(x)[f].length).pop() || cuoi;
+  return { tot: lui('hong'), totGiao: lui('loiGiao'), soNgay: Object.fromEntries([...soNgay].filter(([k]) => k[0] === '|').map(([k, v]) => [k.slice(1), v])), ngay, theo, moi: ngay[ngay.length - 1] || null, coGiao, moiGiao: coGiao[coGiao.length - 1] || null };
 }
 /* Những chỗ số trong file không tự khớp, để hỏi lại kho. */
 function soat(d, kho, truoc, tu) {
@@ -233,7 +273,7 @@ function duHan(lo, nhip, ngay) {
   return ra.sort((a, b) => a.han < b.han ? -1 : a.han > b.han ? 1 : b.kg - a.kg);
 }
 /* Tồn ở kho giao hàng theo dạng bảng tồn của app, để tính đủ bán mấy ngày. */
-const tonGiao = (q, ngay = q.moiGiao) => ngay ? q.theo.get(ngay).ds.filter(x => x.ton[GIAO] > 0 && x.nhom !== 'Khác').map((x, i) => ({ id: 'k' + i, ten: x.ten, nhom: x.nhom, sl: x.ton[GIAO], dv: 'Thùng', kgDv: x.kgKho[GIAO] / x.ton[GIAO], ngay, noi: 'kho ' + GIAO })) : [];
+const tonGiao = (q, ngay = q.totGiao) => ngay ? q.theo.get(ngay).ds.filter(x => x.ton[GIAO] > 0 && x.nhom !== 'Khác').map((x, i) => ({ id: 'k' + i, ten: x.ten, nhom: x.nhom, sl: x.ton[GIAO], dv: 'Thùng', kgDv: x.kgKho[GIAO] / x.ton[GIAO], ngay, noi: 'kho ' + GIAO })) : [];
 
 /* Số tồn để cảnh báo: kho giao hàng theo file mới nhất, trừ khi người dùng tự nhập số mới hơn. */
 const tonDung = (q, ton) => !q.moiGiao || ton.some(x => x.ngay > q.moiGiao) ? ton : tonGiao(q);
@@ -252,6 +292,6 @@ function tonMoiNgay(q, den, so = 4) {
   }
   return { ds: ra, bo: ra.length ? bo.filter(b => b.ngay > ra[0].ngay || ra.length < so).slice(-3) : bo.slice(-3) };
 }
-const KhoHang = { dongKho, get GIAO() { return GIAO; }, get HANLANH() { return HANLANH; }, dungKho, KHO, LANH, CHINH, maHang, hoCua, docKho, ghepKho, keKho, tinhKho, nhomKho, tonMoiNgay, duHan, tonGiao, tonDung };
+const KhoHang = { dongKho, get GIAO() { return GIAO; }, get HANLANH() { return HANLANH; }, dungKho, KHO, LANH, CHINH, maHang, hoCua, docKho, ghepKho, xetKho, loiKho, keKho, tinhKho, nhomKho, tonMoiNgay, duHan, tonGiao, tonDung };
 if (typeof module !== 'undefined' && module.exports) module.exports = KhoHang; else g.KhoHang = KhoHang;
 })(typeof self !== 'undefined' ? self : this);

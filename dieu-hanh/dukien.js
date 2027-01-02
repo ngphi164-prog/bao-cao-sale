@@ -8,7 +8,7 @@
      loai: { sản phẩm: [{ ten, kg }] }, kenhThem: { sản phẩm: [kênh] }, them: [{ ten, nhom, the, kg, ton, moi, luc }] }. */
 {
 'use strict';
-const { T, S, D, C, cfg, ghi, tin, tinh, esc, ic, sl, ngan, homNay, khoKQ, kyGuiKho, gopMot, quyThung, khongKho, maKhoa, abc, soTuan, duTuan, khoangTuan, saleCua, tenGoi, THN } = DH;
+const { T, S, D, C, cfg, ghi, tin, tinh, esc, ic, sl, ngan, homNay, khoKQ, kyGuiKho, gopMot, quyThung, khongKho, canhKho, maKhoa, abc, soTuan, duTuan, khoangTuan, saleCua, tenGoi, THN } = DH;
 const TUAN = 4, TANG = '#tang', TONG = '#tong', GUI = '#gui:', p = t => `<span>${t}</span>`, ngayC = n => THN[T.thuCua(n)] + ' ' + ngan(n), tong = a => a.reduce((x, y) => x + y, 0);
 const sth = v => sl(v >= 20 ? Math.round(v) : Math.round(v * 10) / 10), so = v => { const x = DH.soGo(v); return x == null || Number.isNaN(x) ? null : x; }, o_ = v => v == null ? '' : String(v).replace('.', ',');
 /* Sản phẩm chủ lực. the: thẻ chứa nó; dâu có hai loại hộp, thùng khác nhau nên tính tồn riêng nhưng nằm chung một thẻ. */
@@ -30,7 +30,8 @@ const tuanMau = () => tinh('dkm', () => { for (let i = 1; i < 9; i++) { const x 
 const coThat = n => n < homNay() && D.ngay.has(n) && !D.ngay.get(n).dodang;
 
 /* ---------- Số có sẵn ---------- */
-const fileMoi = () => { const q = khoKQ(), n = [...q.theo.keys()].filter(x => q.theo.get(x).tinhBan).sort().pop(); return n ? q.theo.get(n) : null; };
+/* Kế hoạch chỉ tính từ sáng có số đủ các kho và không lỗi. */
+const fileMoi = () => { const q = khoKQ(); return q.tot ? q.theo.get(q.tot) : null; };
 const sanPham = () => tinh('dksp', () => {
   const f = fileMoi(), k = cfg('dukien') || {}, them = (k.them || []).map(x => ({ ...x, them: 1 })), ho = new Set([...GOC, ...them].filter(x => x.nhom === DAU && x.ten !== 'Dâu 330g').map(x => g_(x.ten)).filter(Boolean));
   const laDau = s => t => s.ten === 'Dâu 330g' ? !ho.has(g_(t)) : !!g_(s.ten) && g_(t) === g_(s.ten);
@@ -50,7 +51,7 @@ const sanPham = () => tinh('dksp', () => {
 const soNgay = n => tinh('dkn' + n, () => { const m = {}; if (D.ngay.has(n)) for (const r of sanPham()) { const x = m[r.ten] = {}; for (const o of gopMot(n)) if (o.kenh !== 'Ký gửi' && r.la(o)) { const h = o.tang ? TANG : o.ht; x[h] = (x[h] || 0) + o.kgq / r.kg; } } return m; });
 /* Ký gửi ghi sổ dồn theo kỳ đối soát, nên số tham khảo là kho xuất trừ số bán trực tiếp và khách sỉ, bình quân mỗi ngày của tối đa 7 ngày gần nhất có đủ cả file kho và sổ. Chỉ có tổng, không tách được từng bạn. */
 const saleGui = () => tinh('dksg', () => [...new Set(C().he.filter(h => h.kenh === 'Ký gửi').map(h => h.sale).filter(Boolean))].sort((a, b) => abc(tenGoi(a), tenGoi(b))));
-const khoGui = () => tinh('dkkg', () => { const c = khoKQ().coGiao; for (let i = c.length - 1; i >= 0; i--) { const g = kyGuiKho(c[i]); if (g) return g; } return null; });
+const khoGui = () => tinh('dkkg', () => { const c = khoKQ().coGiao.filter(n => n <= khoKQ().tot); for (let i = c.length - 1; i >= 0; i--) { const g = kyGuiKho(c[i]); if (g) return g; } return null; });
 const guiMau = r => { const g = khoGui(), z = r.nhom === DAU ? g?.dau[g_(r.ten)] : r.them ? null : g?.ds.find(x => x.nhom === r.nhom); return z ? Math.max(0, z.sl * (r.nhom === DAU ? +g_(r.ten) / 1000 : 1) / r.kg / g.so) : 0; };
 const cauGui = ds => { const v = tong(ds.map(guiMau)); return v > .04 ? p(`theo kho xuất khoảng ${sth(v)} mỗi ngày`) : ''; };
 const gonSo = v => v >= 20 ? Math.round(v) : Math.round(v * 10) / 10, guiO = (r, s, n) => kh().kyGui?.[n]?.[r.ten]?.[s] || 0;
@@ -182,7 +183,7 @@ function dauTrang() {
   const f = fileMoi(), k = hienCo().map(r => ({ r, h: chay(r, 3).het })).filter(x => x.h).sort((a, b) => a.h < b.h ? -1 : 1), cu = f && T.cachNgay(f.ngay, homNay()), ds = k.filter(x => x.h === k[0].h);
   return `<h1>${!f ? 'Chưa có số tồn kho' : k.length ? `${ds.map(x => p(esc(x.r.ten))).join(', ')} ${p(`hết hàng sớm nhất, ${ngayC(k[0].h)}`)}` : 'Đủ hàng bán trong 4 tuần'}</h1><p>${f ? p(`Tồn kho sáng ${ngan(f.ngay)}.`) : 'Nạp file kho để tính.'} ${p('Mọi số tính bằng thùng.')}</p>${cu > 1 ? `<p>${p(`File kho đã ${cu} ngày, nạp file mới để số đúng hơn.`)}</p>` : ''}`;
 }
-const trang = () => { const nho = hienCo().find(r => r.ten === 'Nho mẫu đơn'); return `<section class="bang"><div class="rong"><div data-q>${dauTrang()}</div><div class="hanh"><button class="nut" data-lam="dkxuat">${ic('tai')}Xuất Excel</button></div></div></section>${khongKho()}<div class="rong dktr">${than()}${nho ? `<p class="mo nho tren_">${p(`Nho nhiều cỡ thùng nên từ bảng ký gửi trở xuống quy hết ra thùng ${o_(nho.kg)} kg.`)}</p>` : ''}</div>`; };
+const trang = () => { const nho = hienCo().find(r => r.ten === 'Nho mẫu đơn'); return `<section class="bang"><div class="rong"><div data-q>${dauTrang()}</div><div class="hanh"><button class="nut" data-lam="dkxuat">${ic('tai')}Xuất Excel</button></div></div></section>${khongKho()}${canhKho(1)}<div class="rong dktr">${than()}${nho ? `<p class="mo nho tren_">${p(`Nho nhiều cỡ thùng nên từ bảng ký gửi trở xuống quy hết ra thùng ${o_(nho.kg)} kg.`)}</p>` : ''}</div>`; };
 /* Đang gõ: vẽ lại ở ngoài rồi chép riêng các con số vào trang, ô nhập và con trỏ giữ nguyên. */
 function veKQ() {
   const goc_ = document.querySelector('.dktr')?.parentNode, moi = document.createElement('template'); if (!goc_) return; moi.innerHTML = trang();
